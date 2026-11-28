@@ -1,0 +1,137 @@
+import { randomUUID } from 'node:crypto'
+import type {
+  CreateGameInput,
+  FinishGameInput,
+  GameRecord,
+  PlayerRecord,
+  Store,
+} from './types'
+
+type MemoryGame = GameRecord & { playerSet: Set<string> }
+
+/**
+ * In-memory persistence, used when `DATABASE_URL` is unset.
+ *
+ * This is a feature, not a test stub: `pnpm --filter @den/server dev` and the
+ * whole integration suite must work on a laptop without Postgres. It implements
+ * the same semantics as the Postgres store, including replay cleanup.
+ */
+export class MemoryStore implements Store {
+  private readonly players = new Map<string, PlayerRecord>()
+  private readonly playersByDevice = new Map<string, string>()
+  private readonly games = new Map<string, MemoryGame>()
+  private readonly replays = new Map<string, { data: Buffer; createdAt: number }>()
+
+  async init(): Promise<void> {
+    // nothing to do
+  }
+
+  async close(): Promise<void> {
+    this.players.clear()
+    this.playersByDevice.clear()
+    this.games.clear()
+    this.replays.clear()
+  }
+
+  async upsertPlayer(deviceIdHash: string, name: string, now: number): Promise<PlayerRecord> {
+    const existingId = this.playersByDevice.get(deviceIdHash)
+    if (existingId) {
+      const existing = this.players.get(existingId)
+      if (existing) {
+        existing.name = name
+        existing.lastSeen = now
+        return { ...existing }
+      }
+    }
+    const record: PlayerRecord = {
+      id: randomUUID(),
+      deviceIdHash,
+      name,
+      createdAt: now,
+      lastSeen: now,
+    }
+    this.players.set(record.id, record)
+    this.playersByDevice.set(deviceIdHash, record.id)
+    return { ...record }
+  }
+
+  async getPlayerByDevice(deviceIdHash: string): Promise<PlayerRecord | null> {
+    const id = this.playersByDevice.get(deviceIdHash)
+    if (!id) return null
+    const record = this.players.get(id)
+    return record ? { ...record } : null
+  }
+
+  async getPlayer(id: string): Promise<PlayerRecord | null> {
+    const record = this.players.get(id)
+    return record ? { ...record } : null
+  }
+
+  async touchPlayer(id: string, now: number, name?: string): Promise<void> {
+    const record = this.players.get(id)
+    if (!record) return
+    record.lastSeen = now
+    if (name !== undefined) record.name = name
+  }
+
+  async createGame(input: CreateGameInput): Promise<void> {
+    if (this.games.has(input.id)) return
+    this.games.set(input.id, {
+      id: input.id,
+      mode: input.mode,
+      settings: input.settings,
+      startedAt: input.startedAt,
+      endedAt: null,
+      winner: null,
+      playerIds: [...input.playerIds],
+      playerSet: new Set(input.playerIds),
+    })
+  }
+
+  async addGamePlayer(gameId: string, playerId: string): Promise<void> {
+    const game = this.games.get(gameId)
+    if (!game || game.playerSet.has(playerId)) return
+    game.playerSet.add(playerId)
+    game.playerIds.push(playerId)
+  }
+
+  async finishGame(gameId: string, input: FinishGameInput): Promise<void> {
+    const game = this.games.get(gameId)
+    if (!game) return
+    game.endedAt = input.endedAt
+    game.winner = input.winner
+    game.playerIds = [...input.playerIds]
+    game.playerSet = new Set(input.playerIds)
+  }
+
+  async getGame(gameId: string): Promise<GameRecord | null> {
+    const game = this.games.get(gameId)
+    if (!game) return null
+    const { playerSet: _ignored, ...record } = game
+    return { ...record, playerIds: [...record.playerIds] }
+  }
+
+  async isGamePlayer(gameId: string, playerId: string): Promise<boolean> {
+    return this.games.get(gameId)?.playerSet.has(playerId) ?? false
+  }
+
+  async saveReplay(gameId: string, data: Buffer, now: number): Promise<void> {
+    if (!this.games.has(gameId) || this.replays.has(gameId)) return
+    this.replays.set(gameId, { data, createdAt: now })
+  }
+
+  async getReplay(gameId: string): Promise<Buffer | null> {
+    return this.replays.get(gameId)?.data ?? null
+  }
+
+  async deleteExpiredReplays(cutoffMs: number): Promise<number> {
+    let removed = 0
+    for (const [gameId, replay] of this.replays) {
+      if (replay.createdAt < cutoffMs) {
+        this.replays.delete(gameId)
+        removed++
+      }
+    }
+    return removed
+  }
+}

@@ -1,0 +1,33 @@
+# Git and agent metadata
+.git
+.gitignore
+.dev
+.claude
+.opencode
+.vscode
+.idea
+
+# Dependencies and build output (reinstalled inside the image)
+node_modules
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.turbo
+
+# Mobile native/build artifacts (server image does not need them)
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo
+apps/mobile/assets
+
+# Local secrets and logs
+.env
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
