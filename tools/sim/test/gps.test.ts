@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { distanceM } from '../src/geo'
-import type { LatLng } from '../src/geo'
+import { distanceM } from '@den/shared'
+import type { LatLng } from '@den/shared'
 import { GpsModel } from '../src/gps'
 import type { Fix } from '../src/gps'
-import { createRng } from '../src/rng'
+import { createRng } from '@den/shared'
 
 const center: LatLng = { lat: 28.545, lng: 77.1926 }
 

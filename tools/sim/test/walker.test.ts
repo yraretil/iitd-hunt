@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { destination, distanceM } from '../src/geo'
-import type { LatLng } from '../src/geo'
-import { gridGraph, loadIitdGraph } from '../src/graph'
-import { createRng } from '../src/rng'
+import { createRng, destination, distanceM } from '@den/shared'
+import type { LatLng } from '@den/shared'
+import { gridGraph, loadIitdGraph, nearestNode } from '../src/graph'
 import { GAIT_BOUNDS, Walker } from '../src/walker'
 import type { Gait } from '../src/walker'
 
@@ -72,25 +71,23 @@ describe('Walker containment', () => {
 describe('Walker routing', () => {
   it('goes to a graph destination', () => {
     const graph = loadIitdGraph()
-    const start = graph.nodeById.get('main_building')
-    const target = graph.nodeById.get('lhc')
-    expect(start).toBeDefined()
+    const start = nearestNode(graph, graph.center)
+    const target = graph.nodes.find(
+      (node) => node.id !== start.id && distanceM(start, node) > 150,
+    )
     expect(target).toBeDefined()
-    if (!start || !target) return
+    if (!target) return
     const walker = new Walker({ id: 'w', start, graph, rng: createRng(4) })
     walker.goTo(target)
     walker.setGait('walk')
-    for (let i = 0; i < 300; i += 1) walker.step(1)
+    for (let i = 0; i < 600; i += 1) walker.step(1)
     expect(distanceM(walker.position, target)).toBeLessThanOrEqual(3)
   })
 
   it('flees away from a threat', () => {
     const graph = loadIitdGraph()
-    const start = graph.nodeById.get('main_building')
-    const threat = graph.nodeById.get('main_gate')
-    expect(start).toBeDefined()
-    expect(threat).toBeDefined()
-    if (!start || !threat) return
+    const start = nearestNode(graph, graph.center)
+    const threat = destination(start, 0, 300)
     const walker = new Walker({ id: 'w', start, graph, rng: createRng(8) })
     const before = distanceM(walker.position, threat)
     walker.fleeFrom(threat)

@@ -1,8 +1,7 @@
-import { bearingDeg, destination, distanceM, randomPointInDisc } from './geo'
-import type { Circle, LatLng } from './geo'
+import { bearingDeg, destination, distanceM, randomPointInDisc } from '@den/shared'
+import type { Circle, LatLng, Rng } from '@den/shared'
 import { nearestNode, randomReachableNode, shortestPath } from './graph'
 import type { WalkGraph } from './graph'
-import type { Rng } from './rng'
 
 /** Movement gaits supported by a virtual walker. */
 export type Gait = 'idle' | 'walk' | 'jog' | 'sprint'

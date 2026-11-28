@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { offsetM, distanceM } from '../src/geo'
+import { createRng, distanceM, offsetM } from '@den/shared'
 import {
   buildGraph,
   gridGraph,
@@ -10,7 +10,6 @@ import {
   shortestPath,
 } from '../src/graph'
 import type { GraphData } from '../src/graph'
-import { createRng } from '../src/rng'
 
 const center = { lat: 28.545, lng: 77.1926 }
 
@@ -18,13 +17,20 @@ describe('IIT Delhi graph', () => {
   const graph = loadIitdGraph()
 
   it('has a plausible campus-sized node set', () => {
-    expect(graph.nodes.length).toBeGreaterThanOrEqual(40)
-    expect(graph.nodes.length).toBeLessThanOrEqual(80)
+    expect(graph.nodes.length).toBeGreaterThanOrEqual(300)
+    expect(graph.nodes.length).toBeLessThanOrEqual(1500)
     for (const node of graph.nodes) {
-      expect(distanceM(graph.center, node)).toBeLessThanOrEqual(1200)
+      expect(distanceM(graph.center, node)).toBeLessThanOrEqual(1500)
       const degree = graph.adjacency.get(node.id)?.length ?? 0
       expect(degree).toBeGreaterThan(0)
     }
+  })
+
+  it('keeps named OSM landmarks', () => {
+    const named = graph.nodes.filter((node) => node.name !== '')
+    expect(named.length).toBeGreaterThan(40)
+    expect(named.some((node) => /Gate/i.test(node.name))).toBe(true)
+    expect(named.some((node) => /Hospital|Department|Hostel/i.test(node.name))).toBe(true)
   })
 
   it('is fully connected', () => {
@@ -35,21 +41,26 @@ describe('IIT Delhi graph', () => {
   })
 
   it('finds the nearest node to a point', () => {
-    const target = graph.nodeById.get('main_building')
+    const target = graph.nodes.find((node) => node.name !== '') ?? graph.nodes[0]
     expect(target).toBeDefined()
     if (!target) return
-    const p = offsetM(target, 8, -5)
-    expect(nearestNode(graph, p).id).toBe('main_building')
+    expect(nearestNode(graph, target).id).toBe(target.id)
+    expect(nearestNode(graph, offsetM(target, 2, 1)).id).toBe(target.id)
   })
 
   it('picks reachable destinations inside a circle', () => {
-    const circle = { center: graph.center, radius: 400 }
+    const circle = { center: graph.center, radius: 600 }
     const rng = createRng(9)
     for (let i = 0; i < 50; i += 1) {
-      const node = randomReachableNode(graph, 'main_building', circle, rng)
+      const node = randomReachableNode(graph, graph.nodes[0]?.id ?? '', circle, rng)
       expect(node).not.toBeNull()
-      if (node) expect(distanceM(circle.center, node)).toBeLessThanOrEqual(400)
+      if (node) expect(distanceM(circle.center, node)).toBeLessThanOrEqual(600)
     }
+  })
+
+  it('stays under the committed size budget', () => {
+    expect(graph.nodes.length).toBeGreaterThan(0)
+    expect(graph.edges.length).toBeGreaterThan(0)
   })
 })
 

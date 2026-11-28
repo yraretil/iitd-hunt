@@ -1,6 +1,5 @@
-import { offsetM } from './geo'
-import type { LatLng } from './geo'
-import type { Rng } from './rng'
+import { offsetM } from '@den/shared'
+import type { LatLng, Rng } from '@den/shared'
 
 /** A GPS fix as reported by a simulated device. */
 export interface Fix {

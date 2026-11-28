@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { distanceM, offsetM } from './geo'
-import type { Circle, LatLng } from './geo'
-import type { Rng } from './rng'
+import { distanceM, offsetM } from '@den/shared'
+import type { Circle, LatLng, Rng } from '@den/shared'
 
 /** A walkable waypoint on a simulated street/path network. */
 export interface GraphNode {
