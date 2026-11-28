@@ -1,5 +1,13 @@
 # Changelog
 
+## Phase 3 — Mobile shell
+- Expo app (`apps/mobile`, Android dev build): onboarding, username, home map with nearby public lobbies, join by
+  code, lobby room with presets, advanced settings and a draggable play-area circle, in-game map shell.
+- Light, rounded floating-pill design system; light Google map style with an OpenStreetMap fallback when no key is set.
+- WebSocket client with reconnect and view/patch merging; permission flow requested only when a game starts;
+  location-sharing indicator; dev-only tap-to-set GPS override stripped from release bundles.
+- Only location, foreground service and notification permissions; everything else explicitly blocked.
+
 ## Phase 2 — Server
 - Authoritative WebSocket server (`apps/server`): anonymous device identity with signed tokens, private lobbies with
   6-character codes and rate-limited joins, public lobby listing by approximate distance, host controls and host
