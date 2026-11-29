@@ -411,7 +411,9 @@ export default function GameScreen() {
   const showSecondary = phase !== 'ended'
   const decoyCount = me.decoysLeft ?? 0
   const decoysAvailable = view.settings.decoys > 0 && me.role === 'hider'
-  const canDecoy = decoysAvailable && decoyCount > 0 && me.status === 'active' && !me.pendingTag
+  // Decoys only exist once denners can see blobs (or track by compass).
+  const canDecoy =
+    decoysAvailable && phase === 'hunt' && decoyCount > 0 && me.status === 'active' && !me.pendingTag
   const showCompassToggle = Boolean(compassReading && phase === 'hunt' && !blackout)
   const mapControlBottom = insets.bottom + 138
   const compassBottom = insets.bottom + 200

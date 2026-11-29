@@ -131,6 +131,22 @@ export function buildPrimary(
 
   // Hider
   const blackout = blackoutActive(view, now)
+  // Manhunt hiders never lock: no hide circles, relocations or blackout locks.
+  if (view.settings.mode === 'manhunt') {
+    return {
+      label: 'Keep moving',
+      detail:
+        view.phase === 'headstart'
+          ? 'Get away before the hunt starts'
+          : blackout
+            ? 'Denners are blind'
+            : 'Stay ahead of the hunt',
+      icon: 'navigation',
+      tone: 'cyan',
+      enabled: false,
+      kind: 'status',
+    }
+  }
   if (blackout) {
     if (blackoutLockSent) {
       return {
@@ -194,16 +210,6 @@ export function buildPrimary(
       enabled: true,
       kind: 'action',
       onIntent: 'relocate',
-    }
-  }
-  if (view.settings.mode === 'manhunt') {
-    return {
-      label: 'Keep moving',
-      detail: blackout ? 'Denners are blind' : 'Stay ahead of the hunt',
-      icon: 'navigation',
-      tone: 'cyan',
-      enabled: false,
-      kind: 'status',
     }
   }
   return {
