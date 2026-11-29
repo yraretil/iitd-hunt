@@ -43,6 +43,7 @@ describe('GameSettingsSchema defaults', () => {
     expect(s.zombie).toBe(false)
     expect(s.tagRadius).toBe(10)
     expect(s.tagConfirmSec).toBe(20)
+    expect(s.tagDisputeSec).toBe(60)
     expect(s.tagMissCooldownSec).toBe(30)
   })
 
@@ -126,10 +127,11 @@ describe('normalizeSettings', () => {
     expect(s.relocations).toBe(2)
   })
 
-  it('raises blobRadius to hideRadius + 10', () => {
+  it('raises blobRadius to the privacy floor (2x hideRadius, at least 50 m)', () => {
     const s = normalizeSettings({ hideRadius: 45, blobRadius: 40 })
-    expect(s.blobRadius).toBe(55)
-    expect(normalizeSettings({ hideRadius: 50, blobRadius: 60 }).blobRadius).toBe(60)
+    expect(s.blobRadius).toBe(90)
+    expect(normalizeSettings({ hideRadius: 50, blobRadius: 60 }).blobRadius).toBe(100)
+    expect(normalizeSettings({ hideRadius: 20, blobRadius: 20 }).blobRadius).toBe(50)
   })
 
   it('applies defaults before normalising', () => {
@@ -181,6 +183,13 @@ describe('validation errors', () => {
     expect(() => GameSettingsSchema.parse({ hideRadius: 40, blobRadius: 49 })).toThrow(
       /blobRadius/,
     )
+    // 2x hideRadius is the floor even when the old +10 rule was satisfied.
+    expect(() => GameSettingsSchema.parse({ hideRadius: 40, blobRadius: 70 })).toThrow(
+      /blobRadius/,
+    )
+    expect(() => GameSettingsSchema.parse({ hideRadius: 20, blobRadius: 45 })).toThrow(
+      /blobRadius/,
+    )
   })
 
   it('rejects compass thresholds that are out of order', () => {
@@ -191,6 +200,28 @@ describe('validation errors', () => {
         },
       }),
     ).toThrow(/thresholds/)
+  })
+
+  it('rejects a compass that is a rangefinder rather than a coarse meter', () => {
+    expect(() =>
+      GameSettingsSchema.parse({
+        compass: {
+          thresholds: { burning: 10, hot: 12, warm: 14, cold: 16 },
+        },
+      }),
+    ).toThrow(/burning|wide/)
+    expect(() =>
+      GameSettingsSchema.parse({
+        compass: {
+          thresholds: { burning: 30, hot: 40, warm: 45, cold: 300 },
+        },
+      }),
+    ).toThrow(/wide/)
+  })
+
+  it('rejects a zero-length headstart', () => {
+    expect(() => GameSettingsSchema.parse({ headstartSec: 0 })).toThrow()
+    expect(() => GameSettingsPatchSchema.parse({ headstartSec: 0 })).toThrow()
   })
 })
 

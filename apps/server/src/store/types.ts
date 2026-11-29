@@ -68,6 +68,11 @@ export interface Store {
 
   createGame(input: CreateGameInput): Promise<void>
   addGamePlayer(gameId: string, playerId: string, role?: Role): Promise<void>
+  /**
+   * Drops a player from a game (kick). Replay access checks membership rows,
+   * so a removed player can no longer read that game's replay (M6).
+   */
+  removeGamePlayer(gameId: string, playerId: string): Promise<void>
   finishGame(gameId: string, input: FinishGameInput): Promise<void>
   getGame(gameId: string): Promise<GameRecord | null>
   isGamePlayer(gameId: string, playerId: string): Promise<boolean>
@@ -79,4 +84,12 @@ export interface Store {
   getReplay(gameId: string): Promise<Buffer | null>
   /** Deletes replays created before the cutoff. Returns the number removed. */
   deleteExpiredReplays(cutoffMs: number): Promise<number>
+  /**
+   * Deletes everything older than the retention cutoff: replay blobs, finished
+   * games (settings, play-area centre, participant rows) and players with no
+   * remaining game history (M5).
+   */
+  deleteExpiredData(
+    cutoffMs: number,
+  ): Promise<{ replays: number; games: number; players: number }>
 }

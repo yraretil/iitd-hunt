@@ -25,6 +25,18 @@ export type Config = {
   lobbyDisconnectGraceMs: number
   /** Failed-join attempts allowed per device and per IP, per minute. */
   joinAttemptsPerMinute: number
+  /** Whole-server join ceiling per minute, so fresh identities cannot flood. */
+  joinGlobalPerMinute: number
+  /** Public-lobby listing queries allowed per device and per IP, per minute. */
+  listLobbiesPerMinute: number
+  /**
+   * Trust `X-Forwarded-For` / `Fly-Client-IP` from the TLS-terminating proxy.
+   * False (the default) keys rate limits on the socket address, which a client
+   * cannot spoof (M1/L2).
+   */
+  trustProxy: boolean
+  /** Extra browser Origins accepted on the upgrade; same-host is implicit. */
+  allowedOrigins: string[]
   /** Replay retention; the cleanup job deletes anything older. */
   replayRetentionDays: number
   /** True when no TOKEN_SECRET was supplied and a throwaway one was generated. */
@@ -32,6 +44,31 @@ export type Config = {
 }
 
 const MIN_SECRET_BYTES = 32
+
+/**
+ * The default that used to ship in docker-compose.yml. It is public, so using
+ * it in production would void token rotation: refuse to boot instead (L1).
+ */
+const KNOWN_INSECURE_SECRETS = new Set([
+  'dev-only-secret-change-me-32-bytes-minimum',
+  'change-me-to-at-least-32-random-bytes-0000',
+])
+
+function boolFromEnv(raw: string | undefined, fallback: boolean): boolean {
+  if (raw === undefined || raw.trim() === '') return fallback
+  const value = raw.trim().toLowerCase()
+  if (value === '1' || value === 'true' || value === 'yes' || value === 'on') return true
+  if (value === '0' || value === 'false' || value === 'no' || value === 'off') return false
+  throw new Error(`expected a boolean, got ${JSON.stringify(raw)}`)
+}
+
+function listFromEnv(raw: string | undefined): string[] {
+  if (raw === undefined) return []
+  return raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value !== '')
+}
 
 function intFromEnv(
   env: NodeJS.ProcessEnv,
@@ -73,6 +110,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (isProduction && Buffer.byteLength(configuredSecret, 'utf8') < MIN_SECRET_BYTES) {
       throw new Error(`TOKEN_SECRET must be at least ${MIN_SECRET_BYTES} bytes in production`)
     }
+    if (isProduction && KNOWN_INSECURE_SECRETS.has(configuredSecret)) {
+      throw new Error('TOKEN_SECRET is a published default; generate a random secret')
+    }
     tokenSecret = configuredSecret
   } else {
     if (isProduction) throw new Error('TOKEN_SECRET is required in production')
@@ -94,6 +134,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxPayloadBytes: 16 * 1024,
     lobbyDisconnectGraceMs: intFromEnv(env, 'LOBBY_DISCONNECT_GRACE_MS', 60_000, 1_000, 600_000),
     joinAttemptsPerMinute: intFromEnv(env, 'JOIN_ATTEMPTS_PER_MINUTE', 10, 1, 10_000),
+    joinGlobalPerMinute: intFromEnv(env, 'JOIN_GLOBAL_PER_MINUTE', 240, 10, 100_000),
+    listLobbiesPerMinute: intFromEnv(env, 'LIST_LOBBIES_PER_MINUTE', 6, 1, 1000),
+    trustProxy: boolFromEnv(env.TRUST_PROXY, false),
+    allowedOrigins: listFromEnv(env.ALLOWED_ORIGINS),
     replayRetentionDays: intFromEnv(env, 'REPLAY_RETENTION_DAYS', 30, 1, 3650),
     generatedTokenSecret: generatedSecret,
   }

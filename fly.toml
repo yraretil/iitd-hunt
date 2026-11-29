@@ -10,6 +10,8 @@ primary_region = 'bom'
   NODE_ENV = 'production'
   PORT = '8787'
   LOG_LEVEL = 'info'
+  # Fly's edge terminates TLS and sets Fly-Client-IP; key rate limits on it.
+  TRUST_PROXY = '1'
 
 [http_service]
   internal_port = 8787

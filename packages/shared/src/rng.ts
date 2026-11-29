@@ -1,3 +1,10 @@
+/**
+ * Source of opaque, unlinkable identifiers (blob, decoy, tag). The server
+ * injects a CSPRNG-backed generator; the engine default derives ids from its
+ * seeded RNG so tests stay deterministic.
+ */
+export type IdGen = () => string
+
 /** Deterministic pseudo-random number generator. */
 export interface Rng {
   /** Uniform float in [0, 1). */

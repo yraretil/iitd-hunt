@@ -8,6 +8,7 @@ import {
   USERNAME_PATTERN,
 } from './config'
 import { FixSchema, LatLngSchema } from './geo'
+import type { LobbyDistanceBucket } from './lobbies'
 import type { GameSettings } from './settings'
 import { GameSettingsPatchSchema, PlayAreaSchema } from './settings'
 
@@ -226,8 +227,11 @@ export type LobbySummary = {
   mode: GameSettings['mode']
   players: number
   max: number
-  /** Approximate distance from the querying player, rounded to 0.1 km. */
-  distanceKm: number
+  /**
+   * Coarse distance band from the querying player. Deliberately not a number:
+   * a precise distance is a trilateration oracle for the play-area centre.
+   */
+  distanceBucket: LobbyDistanceBucket
 }
 
 /** One row of the requesting player's finished-game history. */

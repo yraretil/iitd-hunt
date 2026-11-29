@@ -124,7 +124,7 @@ describe('replay capture and access control', () => {
     const outsider = await TestClient.connect(app)
     await outsider.hello(deviceId(), 'Replay Outsider')
     outsider.send({ t: 'get_replay', gameId })
-    await outsider.waitForError('forbidden')
+    await outsider.waitForError('not_available')
     outsider.send({ t: 'list_my_games' })
     const outsiderHistory = await outsider.waitForType('my_games')
     expect(outsiderHistory.items).toEqual([])

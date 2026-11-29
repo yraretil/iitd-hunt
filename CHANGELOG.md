@@ -1,5 +1,38 @@
 # Changelog
 
+## Phase 9 — Security hardening
+
+### Security
+- **C1 — no seed-recoverable locations.** `createGame` accepts injected `rng` and `idGen`; the server feeds every
+  game a buffered `node:crypto` RNG and 128-bit crypto ids for blobs, decoys and tags. The 32-bit room seed no longer
+  drives any published value, so the published blob-id/offset seed-recovery attack is gone. Regression:
+  `apps/server/test/privacy.test.ts`.
+- **H1 — disputes are not immunity.** A disputed hider returns to `active` immediately, can be tagged again, and the
+  tag auto-upstands after `tagDisputeSec` (default 60 s) if the host does not rule. The host cannot clear a tag against
+  themselves; open disputes are projected to the host and shown in the host panel/banner. Tests: `tagging.test.ts`,
+  `dispute-end.test.ts`.
+- **H2 — low accuracy is not immunity.** A run of fixes above `maxAccuracyM` escalates to `location_off` after 60 s and
+  then follows the normal eliminate timer. A single bad fix still never eliminates. Test: `anti-cheat.test.ts`.
+- **H3 — decoy order no longer leaks.** Published blobs are sorted by opaque id, so a decoy is not always after the real
+  blobs. Test: `decoy.test.ts`.
+- **H4 — lobby browser is coarse.** Distances are five fixed buckets with a fixed 300–600 m per-lobby offset, and
+  `list_lobbies` is rate limited per device and IP. Tests: `lobbies.test.ts`, `privacy.test.ts`.
+- **M1/L2 — join oracle and spoofable limits.** Unknown, full, started and ended lobbies share one generic
+  `join_unavailable` response after a constant delay; joins are limited per socket, device, IP and globally;
+  `X-Forwarded-For`/`Fly-Client-IP` are trusted only with `TRUST_PROXY=1`.
+- **M2 — teleport detection.** A single impossible jump flags `speed` immediately, a 30 s displacement window catches
+  jump-then-sit, and client `fix.ts` is clamped to `[server now − 60 s, server now + 5 s]`.
+- **M3/M4 — Android manifest and service.** `SYSTEM_ALERT_WINDOW` is removed from the main manifest (debug keeps it for
+  the developer menu) and the foreground location service now stops when the app is destroyed.
+- **M5/M6 — retention and moderation.** The 30-day cleanup deletes finished-game metadata (including the play-area
+  centre) and orphaned players with the replay; a kicked player is removed from the game row and loses replay access.
+- **M7 — settings floors.** `blobRadius ≥ max(50, 2 × hideRadius)`, compass bands at least 20 m wide with
+  `burning ≥ 15`, and a non-zero headstart.
+- **L1/L8 — deploy and release hygiene.** Production refuses the published compose secret, compose binds loopback and
+  requires `TOKEN_SECRET`, and release builds require a `wss://` `DEN_SERVER_URL`.
+- **L3/L5/L6.** Replay access returns one `not_available` for unknown/forbidden/not-ready games; lobby names are
+  deduplicated and frozen per room; foreign browser `Origin`s are rejected on the WebSocket upgrade.
+
 ## Phase 8 — Replay
 - Compact versioned replay format (delta-encoded tracks) with a shared decoder that reconstructs game state at any
   time; past-games list and replay viewer with role-coloured paths, zone animation, locks, blobs, decoys, tags,

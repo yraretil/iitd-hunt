@@ -57,19 +57,24 @@ pnpm reads the process environment only, so export variables in that shell.
 | Variable | Used by | Meaning |
 | --- | --- | --- |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | mobile build | Android Maps SDK key. Optional; empty selects the OpenStreetMap fallback. |
-| `DEN_SERVER_URL` | mobile build | WebSocket base baked into the app. Defaults to `ws://<LAN address>:8787`. |
+| `DEN_SERVER_URL` | mobile build | WebSocket base baked into the app. Dev default is `ws://<LAN address>:8787`; release builds must use `wss://` or the build fails. |
 | `NODE_ENV` | server | `production` enables secret checks and strict boot behaviour. |
 | `PORT` | server | HTTP/WebSocket port, default `8787`. |
 | `HOST` | server | Bind address, default `0.0.0.0`. |
 | `DATABASE_URL` | server | Postgres connection string. Empty selects the in-memory store. |
 | `TOKEN_SECRET` | server | HMAC key for player tokens. Required in production, at least 32 bytes. |
 | `LOG_LEVEL` | server | `debug`, `info`, `warn` or `error`. |
-| `JOIN_ATTEMPTS_PER_MINUTE` | server | Lobby join attempts allowed per device and per IP, default `10`. |
+| `JOIN_ATTEMPTS_PER_MINUTE` | server | Lobby join attempts allowed per device, IP and socket, default `10`. |
+| `JOIN_GLOBAL_PER_MINUTE` | server | Whole-server join ceiling, default `240`. |
+| `LIST_LOBBIES_PER_MINUTE` | server | Public-lobby listing queries allowed per device and IP, default `6`. |
 | `LOBBY_DISCONNECT_GRACE_MS` | server | Grace period before a lobby disconnect removes the player, default `60000`. |
-| `REPLAY_RETENTION_DAYS` | server | Age at which replays are deleted, default `30`. |
+| `REPLAY_RETENTION_DAYS` | server | Age at which replays, finished games and orphaned players are deleted, default `30`. |
+| `TRUST_PROXY` | server | Trust `Fly-Client-IP`/`X-Forwarded-For` for rate-limit keys. Set only behind a proxy that overwrites them; default `0`. |
+| `ALLOWED_ORIGINS` | server | Extra comma-separated browser Origins accepted on the WebSocket upgrade; same-host origins are always allowed. Empty rejects foreign browsers, default empty. |
 
 Optional extras not present in the example file: `TICK_MS` (server tick, default
-`1000`), `EXPO_PUBLIC_DEN_DEV_TOOLS=1` (dev tools, see below) and
+`1000`), `DEN_RELEASE_BUILD=1` (local release prebuild; requires a `wss://`
+`DEN_SERVER_URL`), `EXPO_PUBLIC_DEN_DEV_TOOLS=1` (dev tools, see below) and
 `EXPO_PUBLIC_DEN_FORCE_FALLBACK_MAP=1` (force OSM tiles in a keyed build).
 
 ### Google Maps key

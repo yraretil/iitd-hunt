@@ -54,9 +54,9 @@ describe('lobbies', () => {
       // though each device still has tokens of its own.
       for (let i = 0; i < 5; i++) {
         first.send({ t: 'join_lobby', code: 'AAAAAA' })
-        await first.waitForError('not_found')
+        await first.waitForError('join_unavailable')
         second.send({ t: 'join_lobby', code: 'AAAAAA' })
-        await second.waitForError('not_found')
+        await second.waitForError('join_unavailable')
       }
       first.send({ t: 'join_lobby', code: 'AAAAAA' })
       const limitedError = await first.waitForError('rate_limited')
@@ -68,7 +68,7 @@ describe('lobbies', () => {
     }
   })
 
-  it('lists public lobbies by distance without leaking the play-area centre', async () => {
+  it('lists public lobbies by coarse distance bucket without leaking the play-area centre', async () => {
     const near = await createLobby(app, {
       name: 'Near Host',
       isPublic: true,
@@ -104,10 +104,14 @@ describe('lobbies', () => {
     const midItem = items.find((item) => item.id === mid.lobby.id)
     expect(nearItem).toBeTruthy()
     expect(midItem).toBeTruthy()
-    expect(midItem?.distanceKm).toBe(1.2)
-    expect(nearItem?.distanceKm).toBe(2.4)
-    const distances = items.map((item) => item.distanceKm as number)
-    expect(distances).toEqual([...distances].sort((a, b) => a - b))
+    // 1.2 km centre + the fixed 300-600 m lobby offset stays in "1–2 km";
+    // 2.4 km + offset always lands in "2–5 km".
+    expect(midItem?.distanceBucket).toBe('1–2 km')
+    expect(nearItem?.distanceBucket).toBe('2–5 km')
+    expect(items.map((item) => item.distanceBucket)).toEqual([
+      '1–2 km',
+      '2–5 km',
+    ])
     expect(nearItem?.code).toBe(near.lobby.code)
     expect(items.some((item) => item.id === far.lobby.id)).toBe(false)
     expect(items.some((item) => item.id === hidden.lobby.id)).toBe(false)

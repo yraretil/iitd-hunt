@@ -29,10 +29,13 @@ export function endGame(
   st.compassTargets.clear()
   st.publishedTracked.clear()
 
+  // A hider who survived to the final whistle is alive: no unresolved tag
+  // (pending or disputed) carries over into the result.
+  for (const record of st.tags.values()) {
+    if (record.status === 'pending' || record.status === 'disputed') record.status = 'void'
+  }
   for (const p of st.players.values()) {
     if (p.pendingTag !== null) {
-      const record = st.tags.get(p.pendingTag.tagId)
-      if (record !== undefined && record.status !== 'confirmed') record.status = 'void'
       p.pendingTag = null
       if (p.status === 'pending_tag') p.status = 'active'
     }

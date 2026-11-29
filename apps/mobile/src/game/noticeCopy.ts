@@ -99,6 +99,13 @@ export function formatNoticeText(notice: Notice): NoticeCopy | null {
         tone: colors.amber,
         icon: 'alert',
       }
+    case 'dispute_resolved':
+      return {
+        title: notice.upheld ? 'Disputed tag stands' : 'Disputed tag voided',
+        detail: notice.auto ? 'No ruling in time' : 'Host decision',
+        tone: notice.upheld ? colors.coral : colors.cyan,
+        icon: 'target',
+      }
     case 'flag':
       return {
         title: `${notice.name}: ${FLAG_TITLE[notice.kind] ?? 'fair-play flag'}`,

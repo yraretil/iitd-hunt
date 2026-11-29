@@ -1,3 +1,4 @@
+import { isLobbyDistanceBucket } from '@den/shared'
 import type { LobbySummary, LobbyView, MyGameSummary, ServerMessage } from '@den/shared'
 
 import type { Notice, PlayerView } from './types'
@@ -89,7 +90,7 @@ function isLobbySummary(value: unknown): value is LobbySummary {
     MODES.has(value.mode) &&
     isFiniteNumber(value.players) &&
     isFiniteNumber(value.max) &&
-    isFiniteNumber(value.distanceKm)
+    isLobbyDistanceBucket(value.distanceBucket)
   )
 }
 

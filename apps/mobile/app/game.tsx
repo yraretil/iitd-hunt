@@ -611,7 +611,6 @@ export default function GameScreen() {
                 view={view}
                 now={now}
                 playerId={playerId}
-                notices={notices}
                 onHost={sendHost}
                 onLeave={confirmLeave}
                 onClose={() => setSheetOpen(false)}

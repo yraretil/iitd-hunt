@@ -109,6 +109,15 @@ export class MemoryStore implements Store {
     if (role) game.roles.set(playerId, role)
   }
 
+  async removeGamePlayer(gameId: string, playerId: string): Promise<void> {
+    const game = this.games.get(gameId)
+    if (!game) return
+    game.playerSet.delete(playerId)
+    game.playerIds = game.playerIds.filter((id) => id !== playerId)
+    game.order = game.order.filter((id) => id !== playerId)
+    game.roles.delete(playerId)
+  }
+
   async finishGame(gameId: string, input: FinishGameInput): Promise<void> {
     const game = this.games.get(gameId)
     if (!game) return
@@ -169,5 +178,34 @@ export class MemoryStore implements Store {
       }
     }
     return removed
+  }
+
+  async deleteExpiredData(
+    cutoffMs: number,
+  ): Promise<{ replays: number; games: number; players: number }> {
+    const replays = await this.deleteExpiredReplays(cutoffMs)
+    let games = 0
+    for (const [gameId, game] of this.games) {
+      if (game.endedAt === null || game.endedAt >= cutoffMs) continue
+      this.games.delete(gameId)
+      this.replays.delete(gameId)
+      games++
+    }
+    let players = 0
+    for (const [playerId, player] of this.players) {
+      if (player.lastSeen >= cutoffMs) continue
+      let inGame = false
+      for (const game of this.games.values()) {
+        if (game.playerSet.has(playerId)) {
+          inGame = true
+          break
+        }
+      }
+      if (inGame) continue
+      this.players.delete(playerId)
+      this.playersByDevice.delete(player.deviceIdHash)
+      players++
+    }
+    return { replays, games, players }
   }
 }

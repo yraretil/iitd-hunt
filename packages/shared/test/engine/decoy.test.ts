@@ -112,6 +112,47 @@ describe('decoy ping', () => {
   })
 })
 
+describe('decoy order (H3)', () => {
+  it('publishes blobs sorted by opaque id, so a decoy is not always last', () => {
+    // Old behaviour appended real blobs first and decoys last, so every entry
+    // at index >= hidersLeft was a decoy. Sort by random id and test the
+    // distribution of the decoy's index over many seeds.
+    const positions = [0, 0, 0]
+    const samples = 300
+    for (let seed = 1; seed <= samples; seed++) {
+      const game = buildGame({
+        mode: 'hide_seek',
+        hiders: 2,
+        denners: 1,
+        seed,
+        settings: { headstartSec: 5, timeLimitSec: 900, decoys: 1 },
+      })
+      const denner = game.denner()
+      for (const [index, hider] of game.hiders.entries()) {
+        game.moveTo(hider, index * 80, 0)
+        game.intent(hider, { kind: 'lock' })
+      }
+      game.advanceToHunt()
+      game.advance(6)
+      const owner = game.hider(0)
+      game.intent(owner, { kind: 'decoy' })
+      game.advance(6)
+
+      const blobs = blobsOf(game, denner)
+      expect(blobs.length).toBe(3)
+      const ids = blobs.map((b) => b.id)
+      expect(ids).toEqual([...ids].sort())
+
+      const decoyId = must(game.st.decoys[0]).id
+      const index = blobs.findIndex((b) => b.id === decoyId)
+      expect(index).toBeGreaterThanOrEqual(0)
+      positions[index] = (positions[index] ?? 0) + 1
+    }
+    // Uniform enough that no position is a rare exception; deterministic seeds.
+    for (const count of positions) expect(count).toBeGreaterThan(samples * 0.2)
+  })
+})
+
 describe('decoy ping: hot/cold redirect', () => {
   it('redirects the tracking denner compass for 60 s in hot_cold manhunt', () => {
     // SPEC 3.3: in Hot/Cold-only Manhunt a decoy redirects the compass of the

@@ -75,8 +75,11 @@ export class TestClient {
     })
   }
 
-  static async connect(app: Pick<ServerApp, 'url' | 'clock'>): Promise<TestClient> {
-    const ws = new WebSocket(app.url)
+  static async connect(
+    app: Pick<ServerApp, 'url' | 'clock'>,
+    headers?: Record<string, string>,
+  ): Promise<TestClient> {
+    const ws = new WebSocket(app.url, headers ? { headers } : undefined)
     const client = new TestClient(ws, app.clock)
     await new Promise<void>((resolve, reject) => {
       const onOpen = (): void => {

@@ -51,7 +51,26 @@ function lanAddress(): string {
 }
 
 const mapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() ?? ''
-const serverUrl = process.env.DEN_SERVER_URL?.trim() || `ws://${lanAddress()}:8787`
+const isReleaseBuild =
+  process.env.DEN_RELEASE_BUILD === '1' ||
+  process.env.EAS_BUILD_PROFILE === 'production' ||
+  process.env.EAS_BUILD === 'true' ||
+  process.env.NODE_ENV === 'production'
+const devServerUrl = `ws://${lanAddress()}:8787`
+const configuredServerUrl = process.env.DEN_SERVER_URL?.trim()
+
+// A release bundle must never point at cleartext ws://. Fail the build with a
+// clear message instead of shipping an app that Android will silently block
+// (L8).
+if (isReleaseBuild) {
+  if (!configuredServerUrl) {
+    throw new Error('DEN_SERVER_URL is required for a release build (use wss://…)')
+  }
+  if (!/^wss:\/\//i.test(configuredServerUrl)) {
+    throw new Error(`DEN_SERVER_URL must use wss:// in a release build, got ${configuredServerUrl}`)
+  }
+}
+const serverUrl = configuredServerUrl || devServerUrl
 
 const blockedPermissions = [
   'android.permission.CAMERA',
@@ -162,9 +181,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-secure-store', { configureAndroidBackup: true }],
     './plugins/withCleartextDebug',
     ['./plugins/withGoogleMaps', { apiKey: mapsKey || undefined }],
+    './plugins/withSystemAlertWindow',
   ],
   extra: {
     serverUrl,
     mapsConfigured: mapsKey.length > 0,
+    releaseBuild: isReleaseBuild,
   },
 })

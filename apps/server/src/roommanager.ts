@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
+import { lobbyDistanceBucketIndex } from '@den/shared'
 import type {
   ClientMessage,
   GameSettingsPatch,
@@ -12,7 +13,7 @@ import type { Config } from './config'
 import type { Connection } from './connection'
 import { describeError } from './errors'
 import { log } from './log'
-import { KeyedRateLimiter } from './ratelimit'
+import { KeyedRateLimiter, TokenBucket } from './ratelimit'
 import { Room, allocateRoomCode, defaultLobbySettings, newRoomId, roomNameFor } from './room'
 import { send, sendError } from './send'
 import type { Store } from './store/types'
@@ -23,6 +24,12 @@ const CLEANUP_INTERVAL_MS = 60 * 60_000
 const REPLAY_REQUEST_COOLDOWN_MS = 1_500
 const PUBLIC_LIST_LIMIT = 50
 const HISTORY_LIMIT = 40
+/**
+ * Every non-joinable outcome waits this long before the same generic error, so
+ * response timing does not confirm that a code exists (M1). The delay applies
+ * only to failures, never to a successful join.
+ */
+const JOIN_FAILURE_DELAY_MS = 120
 /**
  * Hard ceiling for one decompressed replay frame. The compact v1 format keeps
  * a 12-player, 45-minute game around 0.2-0.4 MB; this exists so a pathological
@@ -44,6 +51,9 @@ export class RoomManager {
   private readonly playerRooms = new Map<PlayerId, Room>()
   private readonly joinByDevice: KeyedRateLimiter
   private readonly joinByIp: KeyedRateLimiter
+  private readonly listByDevice: KeyedRateLimiter
+  private readonly listByIp: KeyedRateLimiter
+  private readonly joinGlobal: TokenBucket
   private readonly cleanupTimer: NodeJS.Timeout
   private shuttingDown = false
 
@@ -56,6 +66,12 @@ export class RoomManager {
   ) {
     this.joinByDevice = new KeyedRateLimiter(deps.config.joinAttemptsPerMinute)
     this.joinByIp = new KeyedRateLimiter(deps.config.joinAttemptsPerMinute)
+    this.listByDevice = new KeyedRateLimiter(deps.config.listLobbiesPerMinute)
+    this.listByIp = new KeyedRateLimiter(deps.config.listLobbiesPerMinute)
+    this.joinGlobal = new TokenBucket(
+      deps.config.joinGlobalPerMinute / 60,
+      deps.config.joinGlobalPerMinute,
+    )
     this.cleanupTimer = setInterval(() => {
       void this.pruneReplays()
     }, CLEANUP_INTERVAL_MS)
@@ -93,6 +109,8 @@ export class RoomManager {
         settings,
         hostId: playerId,
         hostName: name,
+        // Metadata only: Room injects the CSPRNG that drives every published
+        // blob offset and opaque id, so this seed cannot leak a position (C1).
         seed: randomInt(0, 2 ** 32),
         now,
       },
@@ -117,7 +135,7 @@ export class RoomManager {
     log.info('room created', { roomId: room.id, isPublic })
   }
 
-  joinRoom(conn: Connection, code: string): void {
+  async joinRoom(conn: Connection, code: string): Promise<void> {
     const playerId = conn.playerId
     const hash = conn.deviceIdHash
     if (!playerId || !hash) {
@@ -127,14 +145,15 @@ export class RoomManager {
 
     const deviceAllowed = this.joinByDevice.take(hash)
     const ipAllowed = this.joinByIp.take(conn.ip)
-    if (!deviceAllowed || !ipAllowed) {
+    const globalAllowed = this.joinGlobal.take()
+    if (!deviceAllowed || !ipAllowed || !globalAllowed) {
       sendError(conn, 'rate_limited', 'too many join attempts, try again shortly')
       return
     }
 
     const room = this.byCode.get(code)
     if (!room) {
-      sendError(conn, 'not_found', 'no lobby with that code')
+      await this.rejectJoin(conn, 'not_found')
       return
     }
 
@@ -144,21 +163,17 @@ export class RoomManager {
     }
 
     // Refuse before leaving the player's current room: a failed join must not
-    // cost them their existing lobby.
+    // cost them their existing lobby. Every non-joinable outcome is
+    // deliberately indistinguishable to the client (M1); the real reason is
+    // only logged server-side.
     if (!room.hasMember(playerId) && !room.isJoinable) {
-      const code =
+      const reason =
         room.phase === 'ended'
           ? 'game_over'
           : room.memberCount >= room.settings.maxPlayers
             ? 'full'
             : 'game_in_progress'
-      const message =
-        code === 'game_over'
-          ? 'that game has ended'
-          : code === 'full'
-            ? 'lobby is full'
-            : 'that game has started'
-      sendError(conn, code, message)
+      await this.rejectJoin(conn, reason, room.id)
       return
     }
 
@@ -166,11 +181,26 @@ export class RoomManager {
 
     const result = room.addPlayer(conn)
     if (!result.ok) {
-      sendError(conn, result.code, result.message)
+      await this.rejectJoin(conn, result.code, room.id)
       return
     }
     this.playerRooms.set(playerId, room)
     log.info('player joined', { roomId: room.id, playerId, phase: room.phase })
+  }
+
+  /**
+   * One generic answer and one constant delay for every failed join, so code
+   * existence, fullness and game state are not distinguishable. Failures are
+   * also metered per socket, in addition to the per-device/IP buckets.
+   */
+  private async rejectJoin(conn: Connection, reason: string, roomId?: string): Promise<void> {
+    log.debug('join rejected', { reason, roomId })
+    if (!conn.joinFailureBucket.take()) {
+      sendError(conn, 'rate_limited', 'too many join attempts, try again shortly')
+      return
+    }
+    await delay(JOIN_FAILURE_DELAY_MS)
+    sendError(conn, 'join_unavailable', 'that lobby is not available')
   }
 
   leaveCurrent(conn: Connection): void {
@@ -206,12 +236,21 @@ export class RoomManager {
   }
 
   listLobbies(conn: Connection, near: LatLng): void {
+    const device = conn.deviceIdHash ?? `socket:${conn.id}`
+    if (!this.listByDevice.take(device) || !this.listByIp.take(conn.ip)) {
+      sendError(conn, 'rate_limited', 'lobby browsing is rate limited')
+      return
+    }
     const items: LobbySummary[] = []
     for (const room of this.rooms.values()) {
       const summary = room.publicSummary(near)
       if (summary) items.push(summary)
     }
-    items.sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name))
+    items.sort(
+      (a, b) =>
+        lobbyDistanceBucketIndex(a.distanceBucket) -
+          lobbyDistanceBucketIndex(b.distanceBucket) || a.name.localeCompare(b.name),
+    )
     send(conn, { t: 'lobbies', items: items.slice(0, PUBLIC_LIST_LIMIT) })
   }
 
@@ -223,7 +262,7 @@ export class RoomManager {
         this.createRoom(conn, msg.settings, msg.isPublic)
         return
       case 'join_lobby':
-        this.joinRoom(conn, msg.code)
+        await this.joinRoom(conn, msg.code)
         return
       case 'list_lobbies':
         this.listLobbies(conn, msg.near)
@@ -376,7 +415,10 @@ export class RoomManager {
       }
     }
     if (!allowed) {
-      sendError(conn, 'forbidden', 'replay is only available to players of that game')
+      // Same answer as an unknown or still-running game: whether a UUID names
+      // a finished game is not information an outsider needs (L3).
+      log.debug('replay forbidden', { gameId })
+      sendError(conn, 'not_available', 'replay is not available')
       return
     }
 
@@ -401,14 +443,21 @@ export class RoomManager {
     }
   }
 
+  /**
+   * Retention covers more than replay blobs: finished games carry the host's
+   * play-area centre and participant list, and players carry names/hashes. All
+   * of it ages out together (M5).
+   */
   private async pruneReplays(): Promise<void> {
     const cutoff =
       this.deps.clock.now() - this.deps.config.replayRetentionDays * 24 * 60 * 60_000
     try {
-      const removed = await this.deps.store.deleteExpiredReplays(cutoff)
-      if (removed > 0) log.info('replay cleanup', { removed })
+      const removed = await this.deps.store.deleteExpiredData(cutoff)
+      if (removed.replays + removed.games + removed.players > 0) {
+        log.info('retention cleanup', removed)
+      }
     } catch (err) {
-      log.error('replay cleanup failed', { error: err instanceof Error ? err.name : typeof err })
+      log.error('retention cleanup failed', { error: err instanceof Error ? err.name : typeof err })
     }
   }
 
@@ -460,6 +509,13 @@ export class RoomManager {
     this.byCode.clear()
     this.playerRooms.clear()
   }
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    timer.unref?.()
+  })
 }
 
 /**

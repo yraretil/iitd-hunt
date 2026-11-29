@@ -169,6 +169,9 @@ export function startGame(
     p.outsideWarningUntil = null
     p.revealed = false
     p.speedSince = null
+    p.lowAccuracySince = null
+    p.moveWindow = []
+    p.locationLost = null
     p.countOutsideReported = false
     p.proximityLevel = 0
     p.dwell = {

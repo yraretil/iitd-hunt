@@ -162,7 +162,7 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           label="Headstart"
           help={SETTING_HELP.headstartSec}
           value={Math.round(settings.headstartSec / 60)}
-          min={0}
+          min={1}
           max={60}
           onChange={(minutes) => set({ headstartSec: minutes * 60 })}
           format={(value) => `${value} min`}
@@ -191,7 +191,7 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
             onChange={(hideRadius) =>
               set({
                 hideRadius,
-                blobRadius: Math.max(settings.blobRadius, hideRadius + 10),
+                blobRadius: Math.max(50, settings.blobRadius, hideRadius * 2),
               })
             }
             format={(value) => `${Math.round(value)} m`}
@@ -201,7 +201,7 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
             label="Blob radius"
             help={SETTING_HELP.blobRadius}
             value={settings.blobRadius}
-            min={settings.hideRadius + 10}
+            min={Math.max(50, settings.hideRadius * 2)}
             max={200}
             onChange={(blobRadius) => set({ blobRadius })}
             format={(value) => `${Math.round(value)} m`}
@@ -284,8 +284,8 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           label="Burning below"
           help={SETTING_HELP['compass.thresholds.burning']}
           value={settings.compass.thresholds.burning}
-          min={5}
-          max={Math.min(100, settings.compass.thresholds.hot - 1)}
+          min={15}
+          max={Math.min(100, settings.compass.thresholds.hot - 20)}
           step={5}
           onChange={(burning) => setCompass({ thresholds: { ...settings.compass.thresholds, burning } })}
           format={(value) => `${value} m`}
@@ -295,8 +295,8 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           label="Hot below"
           help={SETTING_HELP['compass.thresholds.hot']}
           value={settings.compass.thresholds.hot}
-          min={settings.compass.thresholds.burning + 1}
-          max={Math.min(1000, settings.compass.thresholds.warm - 1)}
+          min={settings.compass.thresholds.burning + 20}
+          max={Math.min(1000, settings.compass.thresholds.warm - 20)}
           step={5}
           onChange={(hot) => setCompass({ thresholds: { ...settings.compass.thresholds, hot } })}
           format={(value) => `${value} m`}
@@ -306,8 +306,8 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           label="Warm below"
           help={SETTING_HELP['compass.thresholds.warm']}
           value={settings.compass.thresholds.warm}
-          min={settings.compass.thresholds.hot + 1}
-          max={Math.min(2000, settings.compass.thresholds.cold - 1)}
+          min={settings.compass.thresholds.hot + 20}
+          max={Math.min(2000, settings.compass.thresholds.cold - 20)}
           step={10}
           onChange={(warm) => setCompass({ thresholds: { ...settings.compass.thresholds, warm } })}
           format={(value) => `${value} m`}
@@ -317,7 +317,7 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           label="Cold below"
           help={SETTING_HELP['compass.thresholds.cold']}
           value={settings.compass.thresholds.cold}
-          min={settings.compass.thresholds.warm + 1}
+          min={settings.compass.thresholds.warm + 20}
           max={5000}
           step={25}
           onChange={(cold) => setCompass({ thresholds: { ...settings.compass.thresholds, cold } })}
@@ -418,6 +418,17 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
           max={120}
           step={5}
           onChange={(tagConfirmSec) => set({ tagConfirmSec })}
+          format={(value) => `${value} s`}
+          disabled={disabled}
+        />
+        <StepperRow
+          label="Dispute window"
+          help={SETTING_HELP.tagDisputeSec}
+          value={settings.tagDisputeSec}
+          min={10}
+          max={300}
+          step={10}
+          onChange={(tagDisputeSec) => set({ tagDisputeSec })}
           format={(value) => `${value} s`}
           disabled={disabled}
         />

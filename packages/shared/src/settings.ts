@@ -73,7 +73,7 @@ const settingsFieldsSchema = z.object({
   dennerCount: count(1, 6, 1),
   dennerSelection: z.enum(['host', 'random', 'volunteer']).default('host'),
   timeLimitSec: seconds(60, 14_400, 2700),
-  headstartSec: seconds(0, 3600, 300),
+  headstartSec: seconds(1, 3600, 300),
   countCircleRadius: z.number().finite().min(5).max(200).default(15),
   hideRadius: z.number().finite().min(20).max(50).default(30),
   blobRadius: z.number().finite().min(20).max(500).default(60),
@@ -90,6 +90,7 @@ const settingsFieldsSchema = z.object({
   zombie: z.boolean().default(false),
   tagRadius: z.number().finite().min(1).max(100).default(10),
   tagConfirmSec: seconds(5, 120, 20),
+  tagDisputeSec: seconds(10, 600, 60),
   tagMissCooldownSec: seconds(0, 300, 30),
   shrink: ShrinkSettingsSchema.default(() => ShrinkSettingsSchema.parse({})),
   lateJoin: LateJoinSettingsSchema.default(() => LateJoinSettingsSchema.parse({})),
@@ -98,12 +99,22 @@ const settingsFieldsSchema = z.object({
 })
 
 /** Full game settings. Every field has a spec default. */
+/** Minimum blob radius: enough fuzz that the blob is not a hide-circle outline. */
+export const MIN_BLOB_RADIUS_M = 50
+/** The blob must be at least twice the hide circle's radius. */
+export const MIN_BLOB_HIDE_RATIO = 2
+/** Narrowest allowed compass band; keeps the meter coarse rather than a rangefinder. */
+export const MIN_BAND_WIDTH_M = 20
+/** Smallest `burning` threshold; below this the meter is a close-range locator. */
+export const MIN_BURNING_M = 15
+
 export const GameSettingsSchema = settingsFieldsSchema.superRefine((s, ctx) => {
-  if (s.blobRadius < s.hideRadius + 10) {
+  const minBlob = Math.max(MIN_BLOB_RADIUS_M, s.hideRadius * MIN_BLOB_HIDE_RATIO)
+  if (s.blobRadius < minBlob) {
     ctx.addIssue({
       code: 'custom',
       path: ['blobRadius'],
-      message: `blobRadius must be at least hideRadius + 10 (${s.hideRadius + 10})`,
+      message: `blobRadius must be at least ${minBlob} (2x hideRadius, minimum ${MIN_BLOB_RADIUS_M})`,
     })
   }
   if (s.shrink.enabled && s.shrink.blackoutSec >= s.shrink.intervalSec) {
@@ -119,6 +130,17 @@ export const GameSettingsSchema = settingsFieldsSchema.superRefine((s, ctx) => {
       code: 'custom',
       path: ['compass', 'thresholds'],
       message: 'thresholds must increase: burning < hot < warm < cold',
+    })
+  } else if (
+    t.burning < MIN_BURNING_M ||
+    t.hot - t.burning < MIN_BAND_WIDTH_M ||
+    t.warm - t.hot < MIN_BAND_WIDTH_M ||
+    t.cold - t.warm < MIN_BAND_WIDTH_M
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['compass', 'thresholds'],
+      message: `compass bands must be at least ${MIN_BAND_WIDTH_M} m wide with burning >= ${MIN_BURNING_M} m`,
     })
   }
 })
@@ -153,6 +175,7 @@ export const GameSettingsPatchSchema = z.object({
   zombie: z.boolean().optional(),
   tagRadius: z.number().finite().min(1).max(100).optional(),
   tagConfirmSec: settingsFieldsSchema.shape.tagConfirmSec.removeDefault().optional(),
+  tagDisputeSec: settingsFieldsSchema.shape.tagDisputeSec.removeDefault().optional(),
   tagMissCooldownSec: settingsFieldsSchema.shape.tagMissCooldownSec.removeDefault().optional(),
   shrink: ShrinkSettingsSchema.optional(),
   lateJoin: LateJoinSettingsSchema.optional(),
@@ -165,13 +188,14 @@ export type GameSettingsPatch = z.infer<typeof GameSettingsPatchSchema>
 /**
  * Applies spec defaults, then the two auto-fixable cross-field rules:
  * relocations are forced to 0 for shrinking hide-and-seek, and blobRadius is
- * raised so it always contains the hide circle with 10 m to spare. Remaining
+ * raised to the privacy floor (2x hideRadius, at least 50 m). Remaining
  * cross-field problems are returned as validation errors.
  */
 export function normalizeSettings(input: GameSettingsInput): GameSettings {
   const s = settingsFieldsSchema.parse(input)
   if (s.shrink.enabled && s.mode === 'hide_seek') s.relocations = 0
-  if (s.blobRadius < s.hideRadius + 10) s.blobRadius = s.hideRadius + 10
+  const minBlob = Math.max(MIN_BLOB_RADIUS_M, s.hideRadius * MIN_BLOB_HIDE_RATIO)
+  if (s.blobRadius < minBlob) s.blobRadius = minBlob
   return GameSettingsSchema.parse(s)
 }
 
@@ -239,6 +263,7 @@ export const SETTING_HELP: Record<string, string> = {
   zombie: 'Caught hiders join the denners instead of spectating.',
   tagRadius: 'How close a denner must be to tag a hider.',
   tagConfirmSec: 'Time before a tag confirms if the hider does not respond.',
+  tagDisputeSec: 'Time the host has to rule on a dispute before the tag stands.',
   tagMissCooldownSec: 'Cooldown after a missed tag.',
   'shrink.enabled': 'Slowly shrink the playable area during the game.',
   'shrink.phases': 'How many times the zone shrinks.',

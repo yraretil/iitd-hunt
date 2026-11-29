@@ -53,5 +53,11 @@ export function noticeText(notice: Notice): string {
       return 'Back in the lobby.'
     case 'dispute':
       return `${notice.byName} disputed ${notice.targetName}'s tag.`
+    case 'dispute_resolved':
+      return notice.upheld
+        ? notice.auto
+          ? 'No host ruling — the disputed tag stands.'
+          : 'You ruled: the tag stands.'
+        : 'You ruled: the tag is void.'
   }
 }

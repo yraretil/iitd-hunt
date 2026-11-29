@@ -217,7 +217,8 @@ describe('game lifecycle', () => {
     const outsider = await TestClient.connect(app)
     await outsider.hello(deviceId(), 'Closed Dave')
     outsider.send({ t: 'join_lobby', code })
-    await outsider.waitForError('game_in_progress')
+    // One generic answer for unknown, full, started and ended lobbies (M1).
+    await outsider.waitForError('join_unavailable')
 
     host.send({ t: 'host', action: { kind: 'end_game' } })
     await host.waitForNotice('game_over')

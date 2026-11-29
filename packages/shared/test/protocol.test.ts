@@ -228,7 +228,7 @@ describe('ServerMessage', () => {
             mode: 'manhunt',
             players: 3,
             max: 12,
-            distanceKm: 1.2,
+            distanceBucket: '1–2 km',
           },
         ],
       },

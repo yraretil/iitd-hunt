@@ -20,10 +20,18 @@ function validFix(fix: Fix): boolean {
   )
 }
 
+/** A client timestamp is only a hint; it may be at most one minute old. */
+const MAX_FIX_AGE_MS = 60_000
+/** Clock skew allowance for a fix sent slightly "in the future". */
+const MAX_FIX_SKEW_MS = 5_000
+
 /**
- * Applies one location fix. Strictly older fixes are ignored (equal timestamps
- * are accepted, so several inputs at one server instant can land). Anti-cheat
- * runs on accepted fixes; mode-specific dwell rules see the new position.
+ * Applies one location fix. The client timestamp is clamped to
+ * `[now - 60 s, now + 5 s]` so a future-dated fix cannot freeze a player in
+ * place, and all rule timing uses server arrival time. Strictly older clamped
+ * fixes are ignored (equal timestamps are accepted, so several inputs at one
+ * server instant can land). Anti-cheat runs on accepted fixes; mode-specific
+ * dwell rules see the new position.
  */
 export function handleLocation(
   st: GameState,
@@ -36,19 +44,22 @@ export function handleLocation(
   const p = st.players.get(playerId)
   if (p === undefined || p.status === 'eliminated') return
   if (!validFix(fix)) return
-  if (p.lastFixTs !== null && fix.ts < p.lastFixTs) return
+  const ts = Math.min(Math.max(fix.ts, now - MAX_FIX_AGE_MS), now + MAX_FIX_SKEW_MS)
+  if (p.lastFixTs !== null && ts < p.lastFixTs) return
 
   const wasDenner = p.role === 'denner'
   const previous = p.lastFix
-  p.lastFix = { ...fix }
-  p.lastFixTs = fix.ts
+  const previousAt = p.lastFixAt
+  const accepted: Fix = { ...fix, ts }
+  p.lastFix = accepted
+  p.lastFixTs = ts
   p.lastFixAt = now
   p.accuracy = fix.accuracy
   p.connected = true
 
   if (st.phase !== 'lobby') {
-    applyFixAntiCheat(st, p, previous, now, out)
-    modeRulesFor(st.mode).onLocation(st, p, fix, now, out)
+    applyFixAntiCheat(st, p, previous, previousAt, now, out)
+    modeRulesFor(st.mode).onLocation(st, p, accepted, now, out)
     if (st.phase === 'headstart' && wasDenner) updateCountPause(st, now, out)
   }
 }

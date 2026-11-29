@@ -6,6 +6,9 @@ import {
   defaultSettings,
   distanceM,
   generateLobbyCode,
+  lobbyDistanceBucket,
+  lobbyDistanceBucketIndex,
+  MAX_USERNAME_LENGTH,
   normalizeSettings,
   project,
   removePlayer,
@@ -30,6 +33,7 @@ import type {
   GameWinner,
 } from '@den/shared'
 import type { Clock } from './clock'
+import { createCryptoRng, createOpaqueIdGen } from './crypto-rng'
 import { describeError } from './errors'
 import type { Config } from './config'
 import type { Connection } from './connection'
@@ -69,6 +73,8 @@ export type RoomInit = {
   hostName: string
   seed: number
   now: number
+  /** Fixed 300-600 m listing offset; tests may pin it. */
+  lobbyOffsetM?: number
 }
 
 export type AddPlayerResult =
@@ -90,6 +96,11 @@ export class Room {
   readonly code: string
   readonly isPublic: boolean
   readonly seed: number
+  /**
+   * Fixed per-lobby distance bias for the public browser. Generated once at
+   * creation so repeated queries cannot average bucket boundaries away (H4).
+   */
+  readonly lobbyOffsetM: number
   name: string
   settings: GameSettings
   hostId: PlayerId
@@ -123,12 +134,17 @@ export class Room {
     this.settings = init.settings
     this.hostId = init.hostId
     this.seed = init.seed
+    this.lobbyOffsetM = init.lobbyOffsetM ?? randomInt(300, 601)
 
+    // Blob offsets and opaque ids must not be derivable from the 32-bit room
+    // seed: a published id used to expose the mulberry32 stream (C1).
     this.st = createGame({
       id: init.id,
       seed: init.seed,
       settings: init.settings,
       hostId: init.hostId,
+      rng: createCryptoRng(),
+      idGen: createOpaqueIdGen(),
     })
 
     this.addInitialHost(init.hostId, init.hostName, init.now)
@@ -188,8 +204,11 @@ export class Room {
    */
   addPlayer(conn: Connection): AddPlayerResult {
     const playerId = conn.playerId
-    const name = conn.displayName
-    if (!playerId || !name) return { ok: false, code: 'unauthenticated', message: 'hello first' }
+    const requestedName = conn.displayName
+    if (!playerId || !requestedName) {
+      return { ok: false, code: 'unauthenticated', message: 'hello first' }
+    }
+    const name = this.uniqueName(requestedName, playerId)
 
     if (this.members.has(playerId)) {
       this.attach(conn)
@@ -325,6 +344,25 @@ export class Room {
     }
   }
 
+  /**
+   * Freezes a display name for the duration of the room: a second player with
+   * the same name gets a numeric suffix, so the player list cannot be used for
+   * impersonation (L5). A returning member keeps their original name.
+   */
+  private uniqueName(base: string, exceptId: PlayerId): string {
+    const taken = new Set<string>()
+    for (const member of this.members.values()) {
+      if (member.id !== exceptId) taken.add(member.name.toLowerCase())
+    }
+    if (!taken.has(base.toLowerCase())) return base
+    for (let suffix = 2; suffix < 1000; suffix += 1) {
+      const tail = `_${suffix}`
+      const candidate = `${base.slice(0, Math.max(1, MAX_USERNAME_LENGTH - tail.length))}${tail}`
+      if (!taken.has(candidate.toLowerCase())) return candidate
+    }
+    return `${base.slice(0, MAX_USERNAME_LENGTH - 4)}_${randomInt(1000, 10000)}`
+  }
+
   /** Explicit leave, from any phase. */
   leave(playerId: PlayerId): void {
     this.removeMember(playerId, 'left')
@@ -388,6 +426,19 @@ export class Room {
       // The host action removes the player from engine state; drop only our
       // bookkeeping so we do not remove them twice.
       this.removeMember(targetId, 'kicked', false)
+      // A kicked player stops being a participant: they are not named in the
+      // replay and lose replay access with the membership row (M6).
+      this.participants.delete(targetId)
+      const gameId = this.id
+      this.persistChain = this.persistChain
+        .then(() => this.deps.store.removeGamePlayer(gameId, targetId))
+        .catch((err) => {
+          log.error('kicked-player persistence failed', {
+            gameId,
+            playerId: targetId,
+            error: err instanceof Error ? err.name : typeof err,
+          })
+        })
     } else {
       return { ok: false, code: 'game_over', message: 'the game has ended' }
     }
@@ -846,8 +897,9 @@ export class Room {
       mode: this.settings.mode,
       players: this.members.size,
       max: this.settings.maxPlayers,
-      // Never expose the area centre; 0.1 km buckets only.
-      distanceKm: Math.round(metres / 100) / 10,
+      // Never expose the area centre or a fine distance: the fixed per-lobby
+      // bias plus 1-15 km buckets removes the trilateration oracle (H4).
+      distanceBucket: lobbyDistanceBucket(metres + this.lobbyOffsetM),
     }
   }
 

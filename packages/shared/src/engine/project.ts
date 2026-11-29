@@ -4,6 +4,7 @@ import { modeRulesFor } from './modes'
 import { aliveHiderCount, newPlayer, playersInOrder } from './state'
 import type {
   CompassReading,
+  DisputeView,
   GameState,
   MeView,
   PlayerRowView,
@@ -114,6 +115,22 @@ function dennerPositions(st: GameState): Array<{ id: PlayerId; pos: { lat: numbe
   return rows
 }
 
+/** Open disputed tags, for the host's persistent control panel. */
+function disputeRows(st: GameState): DisputeView[] {
+  const rows: DisputeView[] = []
+  for (const record of st.tags.values()) {
+    if (record.status !== 'disputed') continue
+    rows.push({
+      tagId: record.id,
+      byName: st.players.get(record.dennerId)?.name ?? '',
+      targetName: st.players.get(record.hiderId)?.name ?? '',
+      resolveAt: record.disputeResolveAt ?? record.at,
+    })
+  }
+  rows.sort((a, b) => a.resolveAt - b.resolveAt)
+  return rows
+}
+
 /**
  * Builds the only client-visible snapshot. Every field is either an explicitly
  * whitelisted public value or built for this viewer only; internal player
@@ -181,10 +198,18 @@ export function project(st: GameState, viewer: PlayerId, now: number): PlayerVie
     settings: cloneSettings(st.settings),
   }
 
+  if (viewer === st.hostId) view.disputes = disputeRows(st)
+
   if (isDennerView) {
     const blobs: Array<{ id: string; circle: Circle }> = []
     if (phase === 'hunt' && st.blackout === null) {
-      for (const blob of st.publishedBlobs.values()) {
+      // Publish in opaque-id order, never insertion order: real blobs were
+      // historically appended before decoys, which made the trailing entries
+      // identifiable with `hidersLeft` (H3).
+      const published = [...st.publishedBlobs.values()].sort((a, b) =>
+        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      )
+      for (const blob of published) {
         blobs.push({ id: blob.id, circle: cloneCircle(blob.circle) })
       }
     }

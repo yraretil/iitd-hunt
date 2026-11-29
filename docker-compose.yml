@@ -26,11 +26,19 @@ services:
       NODE_ENV: production
       PORT: 8787
       DATABASE_URL: postgres://den:${POSTGRES_PASSWORD:-den}@postgres:5432/den
-      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-secret-change-me-32-bytes-minimum}
+      # Required: the server refuses to boot with a missing or published
+      # default secret in production. Generate one:
+      #   openssl rand -base64 48
+      TOKEN_SECRET: ${TOKEN_SECRET:?set TOKEN_SECRET to at least 32 random bytes}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       JOIN_ATTEMPTS_PER_MINUTE: ${JOIN_ATTEMPTS_PER_MINUTE:-10}
+      # Set only when a TLS-terminating reverse proxy on the same host
+      # overwrites X-Forwarded-For; otherwise rate limits use the socket IP.
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    # Bind to loopback only. Terminate TLS in front (Caddy/nginx) and proxy to
+    # 127.0.0.1:8787; never publish cleartext 8787 on the internet.
     ports:
-      - '${SERVER_PORT:-8787}:8787'
+      - '127.0.0.1:${SERVER_PORT:-8787}:8787'
     depends_on:
       postgres:
         condition: service_healthy

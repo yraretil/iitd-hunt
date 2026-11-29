@@ -208,8 +208,9 @@ describe('tagging: confirmation and disputes', () => {
     expect(h.view(h.hostId).hidersLeft).toBe(1)
   })
 
-  it('dispute goes to the host and suppresses auto-confirm', () => {
-    // SPEC 3.5: dispute -> host decides; DESIGN: no auto-confirm while disputed.
+  it('dispute returns the hider to active and goes to the host', () => {
+    // H1: disputing is a review request, not immunity. The hider is playable
+    // immediately while the host still rules on the tag.
     const h = tagGame()
     const denner = h.denner()
     const hider = h.hider(1)
@@ -222,11 +223,78 @@ describe('tagging: confirmation and disputes', () => {
     h.clearNotices()
 
     h.intent(hider, { kind: 'tag_response', tagId, accept: false })
+    expect(h.view(hider).me.status).toBe('active')
+    expect(pendingTagOf(h, hider)).toBeNull()
     expect(h.noticesFor(h.hostId, 'dispute').length).toBeGreaterThan(0)
+    expect(h.view(h.hostId).disputes?.map((d) => d.tagId)).toContain(tagId)
 
-    h.advance(60)
-    expect(h.view(hider).me.status).toBe('pending_tag')
+    h.advance(59)
+    expect(h.view(hider).me.status).toBe('active')
     expect(h.view(hider).me.status).not.toBe('eliminated')
+  })
+
+  it('auto-upstands a disputed tag after tagDisputeSec', () => {
+    // H1: host silence must not make a hider permanently immune.
+    const h = tagGame()
+    const denner = h.denner()
+    const hider = h.hider(1)
+    h.advanceToHunt()
+    h.moveTo(denner, 0, 0)
+    h.moveTo(hider, 5, 0)
+    h.moveTo(h.hider(0), 300, 0)
+    h.intent(denner, { kind: 'tag' })
+    const tagId = must(pendingTagOf(h, hider)).tagId
+    h.intent(hider, { kind: 'tag_response', tagId, accept: false })
+    h.clearNotices()
+
+    h.advance(61)
+    expect(h.view(hider).me.status).toBe('eliminated')
+    expect(h.view(h.hostId).disputes ?? []).toEqual([])
+    expect(h.noticesFor(h.hostId, 'dispute_resolved').length).toBeGreaterThan(0)
+  })
+
+  it('lets a second tag stand immediately on a disputing hider', () => {
+    // H1: re-tagging a disputed hider is evidence, not a rules violation.
+    const h = tagGame()
+    const denner = h.denner()
+    const hider = h.hider(1)
+    h.advanceToHunt()
+    h.moveTo(denner, 0, 0)
+    h.moveTo(hider, 5, 0)
+    h.moveTo(h.hider(0), 300, 0)
+    h.intent(denner, { kind: 'tag' })
+    const tagId = must(pendingTagOf(h, hider)).tagId
+    h.intent(hider, { kind: 'tag_response', tagId, accept: false })
+
+    h.advance(6) // clear the 5 s hit cooldown
+    h.moveTo(denner, 5, 0)
+    h.moveTo(hider, 5, 0)
+    h.intent(denner, { kind: 'tag' })
+
+    expect(h.view(hider).me.status).toBe('eliminated')
+    expect(h.view(h.hostId).disputes ?? []).toEqual([])
+  })
+
+  it('does not let a host hider clear a tag against themselves', () => {
+    // H1: a host who is the disputing hider cannot self-clear; the timeout
+    // upholds the tag instead.
+    const h = tagGame()
+    const denner = h.denner()
+    const host = h.hostId
+    h.advanceToHunt()
+    h.moveTo(denner, 0, 0)
+    h.moveTo(host, 5, 0)
+    h.moveTo(h.hider(1), 300, 0)
+    h.intent(denner, { kind: 'tag' })
+    const tagId = must(pendingTagOf(h, host)).tagId
+    h.intent(host, { kind: 'tag_response', tagId, accept: false })
+
+    const out = h.host({ kind: 'resolve_dispute', tagId, upheld: false })
+    expect(out.rejected?.reason).toBe('host_cannot_resolve')
+    expect(h.view(host).me.status).toBe('active')
+
+    h.advance(61)
+    expect(h.view(host).me.status).toBe('eliminated')
   })
 
   it('host can uphold a dispute, eliminating the hider', () => {

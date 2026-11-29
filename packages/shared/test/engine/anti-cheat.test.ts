@@ -99,15 +99,56 @@ describe('anti-cheat: impossible speed', () => {
     expect(flagsOf(h, denner, hider)).toContain('speed')
     expect(h.view(hider).me.status).toBe('active')
 
-    // Stop moving: 0 m/s for 15 s.
-    for (let i = 0; i < 15; i++) h.advance(1)
+    // Stop moving: 0 m/s for 31 s, past the 30 s displacement window.
+    for (let i = 0; i < 31; i++) h.advance(1)
     expect(flagsOf(h, denner, hider)).not.toContain('speed')
+  })
+
+  it('flags a single 400 m teleport immediately, without waiting for sustain', () => {
+    // M2: one impossible hop is a flag, not a 10 s average.
+    const h = acGame()
+    const hider = h.hider()
+    const denner = h.denner()
+    h.advanceToHunt()
+    h.clearNotices()
+
+    h.place(hider, offsetM(IIT, -300, 0))
+    h.advance(1, { skip: [hider] })
+    h.place(hider, offsetM(IIT, 100, 0)) // 400 m in one server second
+    h.advance(1, { fixes: false })
+
+    expect(flagsOf(h, denner, hider)).toContain('speed')
+    expect(h.view(hider).me.status).toBe('active')
+  })
+
+  it('does not let a future-dated client timestamp freeze later fixes', () => {
+    // M2: fix.ts is clamped to the server clock, so a far-future timestamp
+    // cannot make every later real fix look old and be ignored forever.
+    const h = acGame()
+    const hider = h.hider()
+    h.advanceToHunt()
+    const start = h.truePos.get(hider)!
+
+    h.sendFixRaw(hider, {
+      lat: start.lat,
+      lng: start.lng,
+      accuracy: 5,
+      ts: h.now + 3_600_000,
+    })
+    const moved = offsetM(IIT, 200, 0)
+    h.truePos.set(hider, moved)
+    h.advance(6) // real fixes resume; the clamped +5 s window has elapsed
+
+    expect(h.view(hider).me.status).not.toBe('eliminated')
+    const engineFix = h.st.players.get(hider)?.lastFix
+    expect(engineFix?.lat).toBeCloseTo(moved.lat, 5)
   })
 })
 
 describe('anti-cheat: low accuracy', () => {
-  it('flags accuracy worse than maxAccuracyM but never eliminates from it', () => {
-    // SPEC 6.3: accuracy worse than 50 m is flagged but never used to eliminate.
+  it('does not eliminate on a single bad fix', () => {
+    // SPEC 6.3: a single accuracy > maxAccuracyM sample is flagged, never a
+    // direct elimination.
     const h = buildGame({
       mode: 'hide_seek',
       hiders: 1,
@@ -120,11 +161,65 @@ describe('anti-cheat: low accuracy', () => {
     h.intent(hider, { kind: 'lock' })
     h.advanceToHunt()
 
-    h.moveTo(hider, 200, 0, 80) // 200 m outside the hide circle, 80 m accuracy
-    h.advance(60)
+    h.moveTo(hider, 200, 0, 80)
+    h.advance(1)
 
     expect(flagsOf(h, denner, hider)).toContain('low_accuracy')
     expect(h.view(hider).me.status).toBe('active')
-    expect(h.noticesFor(hider, 'eliminated').length).toBe(0)
+  })
+
+  it('escalates a persistent low-accuracy run to location_off and elimination', () => {
+    // H2: 60 s of unusable fixes is indistinguishable from lost location, and
+    // must not be permanent immunity from the hide-circle/zone rules.
+    const h = buildGame({
+      mode: 'hide_seek',
+      hiders: 1,
+      denners: 1,
+      settings: {
+        headstartSec: 5,
+        antiCheat: { maxAccuracyM: 50, locationOffEliminateSec: 120 },
+      },
+    })
+    const hider = h.hider()
+    const denner = h.denner()
+    h.moveTo(hider, 0, 0)
+    h.intent(hider, { kind: 'lock' })
+    h.advanceToHunt()
+
+    h.moveTo(hider, 200, 0, 80) // 200 m outside the hide circle, 80 m accuracy
+    h.advance(61)
+
+    expect(flagsOf(h, denner, hider)).toContain('low_accuracy')
+    expect(flagsOf(h, denner, hider)).toContain('location_off')
+    expect(h.view(hider).me.status).toBe('active')
+
+    h.advance(121)
+    expect(h.view(hider).me.status).toBe('eliminated')
+    expect(h.noticesFor(hider, 'eliminated').length).toBeGreaterThan(0)
+  })
+
+  it('returns to normal play once a usable fix arrives', () => {
+    const h = buildGame({
+      mode: 'hide_seek',
+      hiders: 1,
+      denners: 1,
+      settings: { headstartSec: 5, antiCheat: { maxAccuracyM: 50 } },
+    })
+    const hider = h.hider()
+    const denner = h.denner()
+    h.moveTo(hider, 0, 0)
+    h.intent(hider, { kind: 'lock' })
+    h.advanceToHunt()
+
+    h.moveTo(hider, 0, 0, 80)
+    h.advance(61)
+    expect(flagsOf(h, denner, hider)).toContain('location_off')
+
+    h.moveTo(hider, 0, 0, 5)
+    h.advance(1)
+    expect(flagsOf(h, denner, hider)).not.toContain('location_off')
+
+    h.advance(120)
+    expect(h.view(hider).me.status).toBe('active')
   })
 })

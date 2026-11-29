@@ -86,14 +86,22 @@ export async function createServer(options: CreateServerOptions = {}): Promise<S
       socket.destroy()
       return
     }
+    // No browser client ships with DEN. Rejecting foreign browser Origins
+    // closes the drive-by WebSocket surface (L6). React Native sends the
+    // server's own http(s) origin by default, so same-host origins stay valid.
+    if (!originAllowed(req, config.allowedOrigins)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      socket.destroy()
+      return
+    }
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit('connection', ws, req)
     })
   })
 
   wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
-    const ip = clientIp(req)
-    const conn = createConnection(socket, ip)
+    const ip = clientIp(req, config.trustProxy)
+    const conn = createConnection(socket, ip, config.joinAttemptsPerMinute)
     connections.add(conn)
 
     conn.authTimer = setTimeout(() => {
@@ -377,18 +385,44 @@ function requestPath(req: IncomingMessage): string {
 }
 
 /**
- * Best-effort client IP for rate limiting. Behind Fly's proxy the first
- * `x-forwarded-for` entry is the client; outside a proxy the header is
- * attacker-controlled, but it only affects a rate-limit bucket, never identity
- * or authorisation.
+ * Client address used for rate limiting. Forwarded headers are trusted only
+ * when `TRUST_PROXY` is set, because a client can otherwise choose another
+ * player's IP and exhaust their join bucket (L2). Fly sets `Fly-Client-IP`;
+ * generic reverse proxies commonly overwrite the first `X-Forwarded-For`
+ * entry, so that is the fallback.
  */
-function clientIp(req: IncomingMessage): string {
-  const forwarded = req.headers['x-forwarded-for']
-  if (typeof forwarded === 'string') {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first
+function clientIp(req: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const fly = req.headers['fly-client-ip']
+    if (typeof fly === 'string' && fly.trim() !== '') return fly.trim()
+    const forwarded = req.headers['x-forwarded-for']
+    if (typeof forwarded === 'string') {
+      const first = forwarded.split(',')[0]?.trim()
+      if (first) return first
+    }
   }
   return req.socket.remoteAddress ?? 'unknown'
+}
+
+/**
+ * WebSocket upgrade Origin policy. A missing Origin (native test clients,
+ * non-browser tools) is allowed; an explicit allow-list wins; otherwise the
+ * Origin must name the same host as the request. That keeps React Native's
+ * default same-origin header working while blocking any other web page.
+ */
+function originAllowed(req: IncomingMessage, allowedOrigins: string[]): boolean {
+  const origin = req.headers.origin
+  if (typeof origin !== 'string' || origin.trim() === '') return true
+  if (allowedOrigins.includes(origin)) return true
+  const host = req.headers.host
+  if (host === undefined) return false
+  try {
+    const originHost = new URL(origin).hostname
+    const requestHost = new URL(`http://${host}`).hostname
+    return originHost === requestHost
+  } catch {
+    return false
+  }
 }
 
 function frameText(data: unknown): string | null {

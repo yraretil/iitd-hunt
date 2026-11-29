@@ -2,7 +2,7 @@ import type { Band, Sector } from '../bands'
 import type { DriftState } from '../fuzz'
 import type { Circle, DwellState, Fix, LatLng } from '../geo'
 import type { HostAction, Intent, PlayerId } from '../protocol'
-import type { Rng } from '../rng'
+import type { IdGen, Rng } from '../rng'
 import type { GameSettings } from '../settings'
 import type { ZoneStep } from '../zone'
 
@@ -64,6 +64,8 @@ export type TagRecord = {
   hiderId: PlayerId
   at: number
   autoConfirmAt: number
+  /** When a disputed tag auto-upstands; null unless disputed. */
+  disputeResolveAt: number | null
   status: TagStatus
   distanceM: number
 }
@@ -122,7 +124,7 @@ export type PlayerState = {
   /** Engine time at which the newest accepted fix arrived. */
   lastFixAt: number | null
   accuracy: number | null
-  locationLost: { at: number; reason: 'permission' | 'services_off' } | null
+  locationLost: { at: number; reason: 'permission' | 'services_off' | 'low_accuracy' } | null
   flags: Map<FlagKind, number>
   volunteered: boolean
   connected: boolean
@@ -146,6 +148,10 @@ export type PlayerState = {
   outsideWarningUntil: number | null
   revealed: boolean
   speedSince: number | null
+  /** Start of the current run of unusable-accuracy fixes; null when usable. */
+  lowAccuracySince: number | null
+  /** Recent server-arrival positions, used for a sliding displacement budget. */
+  moveWindow: Array<{ at: number; pos: LatLng }>
   countOutsideReported: boolean
   proximityLevel: 0 | 1 | 2
 
@@ -161,6 +167,8 @@ export type GameState = {
   mode: GameSettings['mode']
   settings: GameSettings
   rng: Rng
+  /** Opaque-id source; injected as a CSPRNG on the server. */
+  idGen: IdGen
   usedIds: Set<string>
   phase: Phase
   now: number
@@ -230,6 +238,7 @@ export type Notice =
   | { type: 'tag_result'; result: 'hit' | 'miss'; tagId?: string }
   | { type: 'player_caught'; name: string }
   | { type: 'dispute'; tagId: string; byName: string; targetName: string }
+  | { type: 'dispute_resolved'; tagId: string; upheld: boolean; auto: boolean }
   | { type: 'flag'; name: string; kind: FlagKind }
   | { type: 'eliminated'; reason: string }
   | { type: 'zone_next'; circle: Circle; at: number }
@@ -272,6 +281,14 @@ export type PlayerRowView = {
   flags: FlagView[]
 }
 
+/** One open tag dispute shown to the host until it is ruled on. */
+export type DisputeView = {
+  tagId: string
+  byName: string
+  targetName: string
+  resolveAt: number
+}
+
 /** Role-filtered snapshot; the only client-visible form of game state. */
 export type PlayerView = {
   gameId: string
@@ -291,6 +308,8 @@ export type PlayerView = {
   tracked?: CompassReading | null
   denners?: Array<{ id: PlayerId; pos: LatLng }>
   blackout?: { until: number } | null
+  /** Host only: disputed tags that still need a ruling. */
+  disputes?: DisputeView[]
   hidersLeft: number
   settings: GameSettings
 }

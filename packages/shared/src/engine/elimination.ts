@@ -22,6 +22,9 @@ export function stripInPlayResources(st: GameState, p: PlayerState, out?: Output
   p.revealed = false
   p.proximityLevel = 0
   p.countOutsideReported = false
+  p.lowAccuracySince = null
+  p.locationLost = null
+  p.moveWindow = []
   p.flags.delete('left_count_circle')
   p.flags.delete('left_freeze_circle')
   p.dwell.hide = { since: null }

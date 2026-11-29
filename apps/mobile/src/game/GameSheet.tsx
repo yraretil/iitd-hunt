@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Alert, Pressable, StyleSheet, View } from 'react-native'
 import type { HostAction } from '@den/shared'
 
-import type { FlagKind, NoticeEntry, PlayerView } from '../net/types'
+import type { FlagKind, PlayerView } from '../net/types'
 import { Avatar } from '../ui/Avatar'
 import { Digits } from '../ui/Digits'
 import { Icon } from '../ui/Icon'
@@ -106,7 +106,6 @@ export function GameSheet({
   view,
   now,
   playerId,
-  notices,
   onHost,
   onLeave,
   onClose,
@@ -114,7 +113,6 @@ export function GameSheet({
   view: PlayerView
   now: number
   playerId: string | null
-  notices: NoticeEntry[]
   onHost: (action: HostAction) => void
   onLeave: () => void
   onClose: () => void
@@ -122,18 +120,12 @@ export function GameSheet({
   const isHost = view.players.find((player) => player.id === playerId)?.isHost ?? false
   const [resolvedTags, setResolvedTags] = useState<string[]>([])
 
-  const disputes = useMemo(() => {
-    const seen: string[] = []
-    return notices
-      .filter((entry) => entry.notice.type === 'dispute')
-      .filter((entry) => {
-        const tagId = entry.notice.type === 'dispute' ? entry.notice.tagId : ''
-        if (seen.includes(tagId) || resolvedTags.includes(tagId)) return false
-        seen.push(tagId)
-        return true
-      })
-      .map((entry) => entry.notice as Extract<NoticeEntry['notice'], { type: 'dispute' }>)
-  }, [notices, resolvedTags])
+  // The server projects every open dispute to the host, so this list survives
+  // reconnects and notice trimming; a local ruling hides it immediately.
+  const disputes = useMemo(
+    () => (view.disputes ?? []).filter((dispute) => !resolvedTags.includes(dispute.tagId)),
+    [view.disputes, resolvedTags],
+  )
 
   const resolve = (tagId: string, upheld: boolean) => {
     setResolvedTags((current) => [...current, tagId])
@@ -258,6 +250,9 @@ export function GameSheet({
                   </AppText>
                   <AppText variant="small">
                     {dispute.targetName} disputes it. Was the tag within reach?
+                  </AppText>
+                  <AppText variant="small">
+                    {`Auto-upholds in ${formatClock(dispute.resolveAt - now)}`}
                   </AppText>
                 </View>
                 <View style={styles.disputeActions}>

@@ -18,6 +18,8 @@ export type Connection = {
   readonly messageBucket: TokenBucket
   /** Separate bucket for location fixes: 2/s sustained, burst 4. */
   readonly locationBucket: TokenBucket
+  /** Failed join attempts from this socket, same budget as the device bucket. */
+  readonly joinFailureBucket: TokenBucket
   /** Count of zod/JSON failures; repeated abuse closes the socket. */
   malformedCount: number
   /** Count of hard rate-limit violations; repeated abuse closes the socket. */
@@ -40,8 +42,13 @@ export type Connection = {
 
 let nextId = 1
 
-export function createConnection(socket: WebSocket, ip: string): Connection {
+export function createConnection(
+  socket: WebSocket,
+  ip: string,
+  joinAttemptsPerMinute = 10,
+): Connection {
   const now = Date.now()
+  const joinRate = Math.max(1, joinAttemptsPerMinute)
   return {
     id: nextId++,
     socket,
@@ -52,6 +59,7 @@ export function createConnection(socket: WebSocket, ip: string): Connection {
     roomId: null,
     messageBucket: new TokenBucket(20, 40, now),
     locationBucket: new TokenBucket(2, 4, now),
+    joinFailureBucket: new TokenBucket(joinRate / 60, joinRate, now),
     malformedCount: 0,
     abuseCount: 0,
     lastRateLimitErrorAt: 0,

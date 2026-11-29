@@ -58,12 +58,29 @@ export function handleTag(
     return true
   }
 
+  // A hider who is disputing an earlier tag is back in play. A second
+  // physical tag is evidence, not a rules violation: the disputed tag stands
+  // immediately instead of opening yet another pending record.
+  const disputed = disputedTagFor(st, best.id)
+  if (disputed !== null) {
+    player.tagCooldownUntil = now + TAG_HIT_COOLDOWN_MS
+    emit(out, [player.id], { type: 'tag_result', result: 'hit', tagId: disputed.id })
+    announceDisputeResolved(st, disputed, true, false, out)
+    logEvent(out, now, 'tag_reconfirm', player.id, {
+      tagId: disputed.id,
+      hiderId: best.id,
+    })
+    confirmTag(st, disputed, now, out)
+    return true
+  }
+
   const record: TagRecord = {
     id: opaqueId(st),
     dennerId: player.id,
     hiderId: best.id,
     at: now,
     autoConfirmAt: now + st.settings.tagConfirmSec * 1000,
+    disputeResolveAt: null,
     status: 'pending',
     distanceM: bestDistance,
   }
@@ -94,6 +111,30 @@ export function handleTag(
   return true
 }
 
+/** The open disputed tag for a hider, if any. */
+function disputedTagFor(st: GameState, hiderId: string): TagRecord | null {
+  for (const record of st.tags.values()) {
+    if (record.hiderId === hiderId && record.status === 'disputed') return record
+  }
+  return null
+}
+
+function announceDisputeResolved(
+  st: GameState,
+  record: TagRecord,
+  upheld: boolean,
+  auto: boolean,
+  out: Output,
+): void {
+  if (st.hostId === '') return
+  emit(out, [st.hostId], {
+    type: 'dispute_resolved',
+    tagId: record.id,
+    upheld,
+    auto,
+  })
+}
+
 /** Converts a pending tag into a catch or a zombie conversion. */
 export function confirmTag(
   st: GameState,
@@ -108,6 +149,7 @@ export function confirmTag(
     return
   }
   record.status = 'confirmed'
+  record.disputeResolveAt = null
   hider.pendingTag = null
   if (hider.status === 'pending_tag') hider.status = 'active'
   emitAll(out, { type: 'player_caught', name: hider.name })
@@ -162,7 +204,12 @@ export function handleTagResponse(
   }
   if (!accept) {
     record.status = 'disputed'
+    record.disputeResolveAt = now + st.settings.tagDisputeSec * 1000
     pending.disputed = true
+    // A dispute is a request for review, not immunity: the hider is playable
+    // (and taggable) again immediately, while the host still rules on the tag.
+    player.pendingTag = null
+    if (player.status === 'pending_tag') player.status = 'active'
     if (st.hostId !== '') {
       emit(out, [st.hostId], {
         type: 'dispute',
@@ -171,7 +218,10 @@ export function handleTagResponse(
         targetName: player.name,
       })
     }
-    logEvent(out, now, 'tag_dispute', player.id, { tagId })
+    logEvent(out, now, 'tag_dispute', player.id, {
+      tagId,
+      resolveAt: record.disputeResolveAt,
+    })
     return true
   }
   confirmTag(st, record, now, out)
@@ -195,31 +245,53 @@ export function resolveDispute(
     reject(out, st.hostId, 'not_disputed')
     return true
   }
+  // The host cannot clear a tag against themselves; they are an interested
+  // party. That dispute always resolves by the timeout rule below.
+  if (record.hiderId === st.hostId) {
+    reject(out, st.hostId, 'host_cannot_resolve')
+    return true
+  }
   const hider = st.players.get(record.hiderId)
   if (upheld) {
+    announceDisputeResolved(st, record, true, false, out)
     confirmTag(st, record, now, out)
     return true
   }
 
   record.status = 'rejected'
+  record.disputeResolveAt = null
   if (hider !== undefined) {
     hider.pendingTag = null
     if (hider.status === 'pending_tag') hider.status = 'active'
   }
+  announceDisputeResolved(st, record, false, false, out)
   emit(out, [record.dennerId], { type: 'tag_result', result: 'miss', tagId })
   logEvent(out, now, 'tag_reject', record.hiderId, { tagId })
   return true
 }
 
-/** Auto-confirms pending tags whose timer has elapsed. */
+/**
+ * Auto-confirms unanswered tags and auto-upstands disputed tags whose host
+ * window elapsed. A disputed tag never becomes permanent immunity: silence
+ * from the host means the tag stands.
+ */
 export function autoConfirmTags(st: GameState, now: number, out: Output): void {
-  const due: TagRecord[] = []
+  const due: Array<{ record: TagRecord; at: number; auto: boolean }> = []
   for (const record of st.tags.values()) {
-    if (record.status === 'pending' && record.autoConfirmAt <= now) due.push(record)
+    if (record.status === 'pending' && record.autoConfirmAt <= now) {
+      due.push({ record, at: record.autoConfirmAt, auto: false })
+    } else if (
+      record.status === 'disputed' &&
+      record.disputeResolveAt !== null &&
+      record.disputeResolveAt <= now
+    ) {
+      due.push({ record, at: record.disputeResolveAt, auto: true })
+    }
   }
-  due.sort((a, b) => a.autoConfirmAt - b.autoConfirmAt)
-  for (const record of due) {
-    confirmTag(st, record, now, out)
+  due.sort((a, b) => a.at - b.at)
+  for (const entry of due) {
+    if (entry.auto) announceDisputeResolved(st, entry.record, true, true, out)
+    confirmTag(st, entry.record, now, out)
     if (st.phase === 'ended') return
   }
 }

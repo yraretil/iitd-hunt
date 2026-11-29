@@ -25,20 +25,22 @@ function disputeGame() {
 }
 
 describe('tag disputes', () => {
-  it('suppresses auto-confirm while disputed and lets the host overturn', () => {
+  it('keeps the disputing hider active and lets the host overturn', () => {
     const { h, tagged, tagId } = disputeGame()
     const out = h.intent(tagged, { kind: 'tag_response', tagId, accept: false })
     expect(out.rejected).toBeUndefined()
 
-    h.advance(25) // far past tagConfirmSec
-    expect(h.view(tagged).me.status).toBe('pending_tag')
-    expect(pendingTagOf(h, tagged)).not.toBeNull()
+    h.advance(25) // far past tagConfirmSec, still inside tagDisputeSec
+    expect(h.view(tagged).me.status).toBe('active')
+    expect(pendingTagOf(h, tagged)).toBeNull()
     expect(h.noticesFor(h.hostId, 'dispute').length).toBeGreaterThan(0)
+    expect(h.view(h.hostId).disputes?.map((d) => d.tagId)).toContain(tagId)
 
     const resolve = h.host({ kind: 'resolve_dispute', tagId, upheld: false })
     expect(resolve.rejected).toBeUndefined()
     expect(h.view(tagged).me.status).toBe('active')
     expect(pendingTagOf(h, tagged)).toBeNull()
+    expect(h.view(h.hostId).disputes ?? []).toEqual([])
     expect(h.noticesFor(tagged, 'eliminated').length).toBe(0)
   })
 

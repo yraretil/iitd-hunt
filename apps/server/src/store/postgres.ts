@@ -149,6 +149,12 @@ export class PostgresStore implements Store {
     `
   }
 
+  async removeGamePlayer(gameId: string, playerId: string): Promise<void> {
+    await this.sql`
+      delete from game_players where game_id = ${gameId} and player_id = ${playerId}
+    `
+  }
+
   async finishGame(gameId: string, input: FinishGameInput): Promise<void> {
     await this.sql`
       update games
@@ -234,5 +240,28 @@ export class PostgresStore implements Store {
       delete from replays where created_at < ${new Date(cutoffMs)} returning game_id
     `
     return rows.length
+  }
+
+  async deleteExpiredData(
+    cutoffMs: number,
+  ): Promise<{ replays: number; games: number; players: number }> {
+    const cutoff = new Date(cutoffMs)
+    return this.sql.begin(async (tx) => {
+      const replays = await tx`
+        delete from replays where created_at < ${cutoff} returning game_id
+      `
+      // Cascade removes game_players and any replay row for the game. This is
+      // what deletes settings.playArea.center (a likely home location).
+      const games = await tx`
+        delete from games where ended_at is not null and ended_at < ${cutoff} returning id
+      `
+      const players = await tx`
+        delete from players p
+        where p.last_seen < ${cutoff}
+          and not exists (select 1 from game_players gp where gp.player_id = p.id)
+        returning p.id
+      `
+      return { replays: replays.length, games: games.length, players: players.length }
+    })
   }
 }

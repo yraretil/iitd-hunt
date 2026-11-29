@@ -27,10 +27,25 @@ export type BannerModel = {
   onPress?: () => void
 }
 
-function persistentBanners(view: PlayerView, now: number): BannerModel[] {
+function persistentBanners(
+  view: PlayerView,
+  now: number,
+  openPlayers: () => void,
+): BannerModel[] {
   const banners: BannerModel[] = []
   const me = view.me
   if (me.pendingTag) return banners
+  if ((view.disputes?.length ?? 0) > 0) {
+    const count = view.disputes?.length ?? 0
+    banners.push({
+      key: 'dispute',
+      title: count === 1 ? 'A tag is disputed' : `${count} tags are disputed`,
+      detail: 'Open players to rule on it before the timer runs out',
+      tone: colors.amber,
+      icon: 'alert',
+      onPress: openPlayers,
+    })
+  }
   if (view.phase === 'headstart' && view.paused) {
     banners.push({
       key: 'paused',
@@ -146,7 +161,7 @@ export function GameBanners({
   onOpenPlayers: () => void
 }) {
   const banners = [
-    ...persistentBanners(view, now),
+    ...persistentBanners(view, now, onOpenPlayers),
     ...recentBanners(notices, onOpenPlayers),
   ].slice(0, 3)
   if (banners.length === 0) return null

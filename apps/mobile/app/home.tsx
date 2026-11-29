@@ -30,7 +30,7 @@ import { SheetModal, SheetModalHandle, sheetBackgroundStyle, sheetHandleStyle } 
 import { AppText } from '../src/ui/Text'
 import { showToast } from '../src/ui/Toast'
 import { colors, layout, radius, shadow, space } from '../src/ui/tokens'
-import { formatKmShort, modeLabel } from '../src/util/format'
+import { modeLabel } from '../src/util/format'
 
 const MODE_ICON = {
   hide_seek: 'lock',
@@ -343,7 +343,7 @@ export default function HomeScreen() {
                     {modeLabel(lobby.mode)} · {lobby.players}/{lobby.max} ·{' '}
                   </AppText>
                   <Digits variant="monoSmall" style={styles.rowSubtitle}>
-                    {formatKmShort(lobby.distanceKm)}
+                    {lobby.distanceBucket}
                   </Digits>
                 </View>
               }

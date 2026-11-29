@@ -200,7 +200,9 @@ async function startTask(profile: TrackingProfileKey): Promise<void> {
       notificationTitle: 'DEN · location shared while this game runs',
       notificationBody: 'Tap to return to the game. Sharing stops when the game ends.',
       notificationColor: BRAND_COLOR,
-      killServiceOnDestroy: false,
+      // Swiping the app away must stop GPS with it. The 20 s refresh retry
+      // restarts the service when the player returns to the foreground (M4).
+      killServiceOnDestroy: true,
     },
   }
   await Location.startLocationUpdatesAsync(LOCATION_TASK, options)
