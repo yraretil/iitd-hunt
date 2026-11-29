@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { defaultSettings } from '@den/shared'
+import { decodeReplayTrack, defaultSettings, isReplayDoc } from '@den/shared'
 import {
   createLobby,
   deviceId,
@@ -83,22 +83,51 @@ describe('replay capture and access control', () => {
     const frame = await host.waitForType('replay')
     expect(frame.gameId).toBe(gameId)
     const replay = frame.replay as Record<string, any>
-    expect(replay.version).toBe(1)
+    expect(replay.v).toBe(1)
     expect(replay.gameId).toBe(gameId)
     expect(replay.winner).toBe('aborted')
+    expect(isReplayDoc(replay)).toBe(true)
     expect(Array.isArray(replay.events)).toBe(true)
     expect(replay.events.length).toBeGreaterThan(0)
     expect(Object.keys(replay.tracks).length).toBeGreaterThan(0)
     expect(replay.players).toHaveLength(3)
-    const firstTrack = Object.values(replay.tracks)[0] as Array<Record<string, number>>
-    expect(firstTrack.length).toBeGreaterThan(0)
-    expect(typeof firstTrack[0]?.lat).toBe('number')
+    // Tracks are delta-encoded columns, not arrays of {lat,lng} objects.
+    const firstTrack = Object.values(replay.tracks)[0] as Record<string, unknown>
+    expect(Array.isArray(firstTrack.dt)).toBe(true)
+    const decoded = decodeReplayTrack(firstTrack as never)
+    expect(decoded).not.toBeNull()
+    expect(decoded!.t.length).toBeGreaterThan(0)
+    expect(typeof decoded!.lat[0]).toBe('number')
+    // A whole compressed replay document comfortably fits one frame.
+    expect(JSON.stringify(replay).length).toBeLessThan(2_500_000)
+
+    // Every participant can list the finished game.
+    host.send({ t: 'list_my_games' })
+    const history = await host.waitForType('my_games')
+    const row = (history.items as Array<Record<string, unknown>>).find(
+      (item) => item.gameId === gameId,
+    )
+    expect(row).toBeDefined()
+    expect(row?.mode).toBe('hide_seek')
+    expect(row?.winner).toBe('aborted')
+    expect(row?.myResult).toBe('aborted')
+    expect((row?.players as string[]).sort()).toEqual(
+      ['Replay Denner', 'Replay Hider', 'Replay Host'].sort(),
+    )
+    hider.send({ t: 'list_my_games' })
+    const hiderHistory = await hider.waitForType('my_games')
+    expect(
+      (hiderHistory.items as Array<Record<string, unknown>>).some((item) => item.gameId === gameId),
+    ).toBe(true)
 
     // An authenticated outsider cannot read another game's replay.
     const outsider = await TestClient.connect(app)
     await outsider.hello(deviceId(), 'Replay Outsider')
     outsider.send({ t: 'get_replay', gameId })
     await outsider.waitForError('forbidden')
+    outsider.send({ t: 'list_my_games' })
+    const outsiderHistory = await outsider.waitForType('my_games')
+    expect(outsiderHistory.items).toEqual([])
 
     const unknown = await TestClient.connect(app)
     await unknown.hello(deviceId(), 'Replay Unknown')
@@ -110,6 +139,54 @@ describe('replay capture and access control', () => {
     denner.close()
     outsider.close()
     unknown.close()
+  })
+
+  it('lists a player history newest-first with the result from their starting role', async () => {
+    const client = await TestClient.connect(app)
+    await client.hello(deviceId(), 'History Player')
+    const playerId = client.playerId!
+    expect(playerId).toBeTruthy()
+    const settings = defaultSettings('hide_seek')
+    const base = Date.now()
+
+    await app.store.createGame({
+      id: 'history-older',
+      mode: 'hide_seek',
+      settings,
+      startedAt: base - 60_000,
+      playerIds: [playerId],
+      roles: { [playerId]: 'hider' },
+    })
+    await app.store.finishGame('history-older', {
+      endedAt: base - 30_000,
+      winner: 'hiders',
+      playerIds: [playerId],
+    })
+    await app.store.createGame({
+      id: 'history-newer',
+      mode: 'manhunt',
+      settings: defaultSettings('manhunt'),
+      startedAt: base - 20_000,
+      playerIds: [playerId],
+      roles: { [playerId]: 'denner' },
+    })
+    await app.store.finishGame('history-newer', {
+      endedAt: base - 10_000,
+      winner: 'hiders',
+      playerIds: [playerId],
+    })
+
+    client.send({ t: 'list_my_games' })
+    const frame = await client.waitForType('my_games')
+    const rows = frame.items as Array<Record<string, unknown>>
+    const mine = rows.filter(
+      (row) => row.gameId === 'history-older' || row.gameId === 'history-newer',
+    )
+    expect(mine.map((row) => row.gameId)).toEqual(['history-newer', 'history-older'])
+    expect(mine[0]?.myResult).toBe('lost')
+    expect(mine[1]?.myResult).toBe('won')
+    expect(mine[0]?.players).toEqual(['History Player'])
+    client.close()
   })
 
   it('cleans up replays older than the retention window', async () => {

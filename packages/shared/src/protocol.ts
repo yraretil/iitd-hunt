@@ -157,6 +157,9 @@ export const GetReplayMessageSchema = z.object({
   gameId: z.string().min(1).max(64),
 })
 
+/** Lists the finished games the requesting player took part in. */
+export const ListMyGamesMessageSchema = z.object({ t: z.literal('list_my_games') })
+
 /** Every message a client may send to the server. */
 export const ClientMessageSchema = z.discriminatedUnion('t', [
   HelloMessageSchema,
@@ -174,6 +177,7 @@ export const ClientMessageSchema = z.discriminatedUnion('t', [
   HostMessageSchema,
   PingMessageSchema,
   GetReplayMessageSchema,
+  ListMyGamesMessageSchema,
 ])
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>
@@ -226,6 +230,19 @@ export type LobbySummary = {
   distanceKm: number
 }
 
+/** One row of the requesting player's finished-game history. */
+export type MyGameSummary = {
+  gameId: string
+  mode: GameSettings['mode']
+  endedAt: number
+  /** 'hiders', 'denners', 'aborted', or null for a game with no verdict. */
+  winner: string | null
+  /** Outcome for the requesting player. 'unknown' for legacy rows without a role. */
+  myResult: 'won' | 'lost' | 'aborted' | 'unknown'
+  /** Display names of everyone who took part. */
+  players: string[]
+}
+
 /**
  * Messages the server may send. `V` is the engine's PlayerView and `N` its
  * Notice type; both are supplied by `src/engine` so this module stays free of
@@ -241,3 +258,4 @@ export type ServerMessage<V = unknown, N = unknown> =
   | { t: 'error'; code: string; message: string }
   | { t: 'pong' }
   | { t: 'replay'; gameId: string; replay: unknown }
+  | { t: 'my_games'; items: MyGameSummary[] }

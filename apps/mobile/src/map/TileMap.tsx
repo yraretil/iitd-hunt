@@ -29,6 +29,7 @@ type TileMapProps = {
   center: LatLng
   zoom: number
   onCenterChange?: (center: LatLng) => void
+  onZoomChange?: (zoom: number) => void
   onPress?: (point: LatLng) => void
   interactive?: boolean
   style?: StyleProp<ViewStyle>
@@ -127,6 +128,7 @@ export function TileMap({
   center,
   zoom,
   onCenterChange,
+  onZoomChange,
   onPress,
   interactive = true,
   style,
@@ -141,6 +143,7 @@ export function TileMap({
   const translateY = useSharedValue(0)
   const startX = useSharedValue(0)
   const startY = useSharedValue(0)
+  const pinchStartZoom = useSharedValue(zoom)
 
   const viewport: MapViewport = useMemo(
     () => ({ center, zoom, width: size.width, height: size.height }),
@@ -176,9 +179,20 @@ export function TileMap({
     [onPress, viewport],
   )
 
+  const commitZoom = useCallback(
+    (next: number) => {
+      if (!onZoomChange) return
+      const clamped = Math.max(11, Math.min(19, Number(next.toFixed(2))))
+      if (Math.abs(clamped - zoom) < 0.05) return
+      onZoomChange(clamped)
+    },
+    [onZoomChange, zoom],
+  )
+
   const gesture = useMemo(() => {
     const pan = Gesture.Pan()
       .enabled(interactive)
+      .maxPointers(1)
       .minDistance(4)
       .onBegin(() => {
         startX.value = translateX.value
@@ -196,8 +210,28 @@ export function TileMap({
       .onEnd((event, success) => {
         if (success) runOnJS(handleTap)(event.x, event.y)
       })
-    return Gesture.Exclusive(pan, tap)
-  }, [commitPan, handleTap, interactive, startX, startY, translateX, translateY])
+    const pinch = Gesture.Pinch()
+      .enabled(interactive && onZoomChange !== undefined)
+      .onBegin(() => {
+        pinchStartZoom.value = zoom
+      })
+      .onUpdate((event) => {
+        runOnJS(commitZoom)(pinchStartZoom.value + Math.log2(Math.max(0.2, event.scale)))
+      })
+    return Gesture.Simultaneous(pinch, Gesture.Exclusive(pan, tap))
+  }, [
+    commitPan,
+    commitZoom,
+    handleTap,
+    interactive,
+    onZoomChange,
+    pinchStartZoom,
+    startX,
+    startY,
+    translateX,
+    translateY,
+    zoom,
+  ])
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }, { translateY: translateY.value }],

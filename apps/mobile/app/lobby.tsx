@@ -30,6 +30,7 @@ import { MapCircle, MapMarker, PlayAreaEditor } from '../src/map/overlays'
 import { useNetStore } from '../src/net/store'
 import { useSession } from '../src/state/session'
 import { Avatar } from '../src/ui/Avatar'
+import { Digits } from '../src/ui/Digits'
 import { Icon } from '../src/ui/Icon'
 import { IconButton } from '../src/ui/IconButton'
 import { Pill } from '../src/ui/Pill'
@@ -100,8 +101,12 @@ export default function LobbyScreen() {
 
   const isHost = lobby ? lobby.hostId === playerId : isNew
   const snapPoints = useMemo(
-    () => [Math.round(height * 0.29), Math.round(height * 0.62), Math.round(height * 0.92)],
-    [height],
+    () => [
+      Math.round(height * 0.29) + insets.bottom,
+      Math.round(height * 0.62) + insets.bottom,
+      Math.round(height * 0.92) + insets.bottom,
+    ],
+    [height, insets.bottom],
   )
   const collapsedSnap = snapPoints[0] ?? Math.round(height * 0.29)
 
@@ -333,6 +338,7 @@ export default function LobbyScreen() {
         center={mapCenter}
         zoom={zoom}
         onCenterChange={setMapCenter}
+        onZoomChange={setZoom}
         onPress={handleMapPress}
         attributionBottom={collapsedSnap + 78}
         renderOverlay={(viewport) => (
@@ -390,7 +396,12 @@ export default function LobbyScreen() {
       <View pointerEvents="none" style={[styles.areaLabel, { top: insets.top + 76 }]}>
         <View style={styles.areaPill}>
           <View style={styles.areaDot} />
-          <AppText variant="monoSmall">Play area · {Math.round(area.radius)} m</AppText>
+          <AppText variant="small" numberOfLines={1} style={styles.areaText}>
+            Play area ·{' '}
+          </AppText>
+          <Digits variant="monoSmall" style={styles.areaText}>
+            {Math.round(area.radius)} m
+          </Digits>
         </View>
         {isHost ? (
           <AppText variant="small" style={styles.areaHint}>
@@ -401,17 +412,7 @@ export default function LobbyScreen() {
 
       <View pointerEvents="box-none" style={[styles.mapControls, { bottom: collapsedSnap + 84 }]}>
         <IconButton
-          icon="plus"
-          accessibilityLabel="Zoom in"
-          onPress={() => setZoom((value) => Math.min(18, value + 1))}
-        />
-        <IconButton
-          icon="minus"
-          accessibilityLabel="Zoom out"
-          onPress={() => setZoom((value) => Math.max(11, value - 1))}
-        />
-        <IconButton
-          icon="target"
+          icon="locate"
           accessibilityLabel="Fit play area"
           onPress={() => setZoom(fitZoom(area.center.lat, height, area.radius))}
         />
@@ -701,6 +702,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
+    zIndex: 30,
+    elevation: 30,
   },
   titlePill: {
     flex: 1,
@@ -745,6 +748,7 @@ const styles = StyleSheet.create({
     height: 32,
     ...shadow.soft,
   },
+  areaText: { color: colors.ink, fontWeight: '600' },
   areaDot: {
     width: 7,
     height: 7,
@@ -759,11 +763,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: layout.screenPadding,
     gap: 8,
+    zIndex: 20,
+    elevation: 20,
   },
   startBar: {
     position: 'absolute',
     left: layout.screenPadding,
     right: layout.screenPadding,
+    zIndex: 30,
+    elevation: 30,
   },
   sheetContent: {
     paddingHorizontal: layout.screenPadding,

@@ -112,6 +112,7 @@ function autoLock(st: GameState, p: PlayerState, now: number, out: Output): void
     center: p.lastFix,
     radius: st.settings.hideRadius,
     blobId,
+    blobCenter,
     auto: true,
   })
 }
@@ -179,6 +180,7 @@ function handleLock(st: GameState, p: PlayerState, now: number, out: Output): bo
     center: p.lastFix,
     radius: st.settings.hideRadius,
     blobId,
+    blobCenter,
   })
   return true
 }

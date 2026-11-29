@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as Location from 'expo-location'
 import * as Notifications from 'expo-notifications'
 import { Linking } from 'react-native'
 
+import { ensureNotificationChannels } from '../notify/channels'
 import { useLocationStore } from './store'
 
 export type GamePermissionState = {
@@ -19,20 +20,22 @@ const initial: GamePermissionState = {
   checked: false,
 }
 
+function samePermissions(a: GamePermissionState, b: GamePermissionState): boolean {
+  return (
+    a.foreground === b.foreground &&
+    a.background === b.background &&
+    a.notifications === b.notifications &&
+    a.checked === b.checked
+  )
+}
+
+/**
+ * Kept under the old name because the root layout calls it on launch. Sets up
+ * both alert channels (`game` and `game-critical`); the location foreground
+ * service owns its own LOW-importance channel inside expo-location.
+ */
 export async function ensureNotificationChannel(): Promise<void> {
-  try {
-    await Notifications.setNotificationChannelAsync('game', {
-      name: 'Game alerts',
-      description: 'Proximity, zone and tag alerts while a game is running.',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 220, 120, 220],
-      lightColor: '#F2654F',
-      enableVibrate: true,
-      showBadge: true,
-    })
-  } catch {
-    // Non-fatal: notification permission can still be requested.
-  }
+  await ensureNotificationChannels()
 }
 
 export async function readGamePermissions(): Promise<GamePermissionState> {
@@ -93,7 +96,7 @@ export function useGamePermissions() {
 
   const refresh = useCallback(async () => {
     const next = await readGamePermissions()
-    setState(next)
+    setState((previous) => (samePermissions(previous, next) ? previous : next))
     storePermissions({
       foreground: next.foreground ? 'granted' : 'denied',
       background: next.background ? 'granted' : 'denied',
@@ -106,7 +109,7 @@ export function useGamePermissions() {
     let cancelled = false
     void readGamePermissions().then((next) => {
       if (cancelled) return
-      setState(next)
+      setState((previous) => (samePermissions(previous, next) ? previous : next))
       storePermissions({
         foreground: next.foreground ? 'granted' : 'denied',
         background: next.background ? 'granted' : 'denied',
@@ -120,7 +123,7 @@ export function useGamePermissions() {
 
   const requestForGame = useCallback(async () => {
     const next = await requestGamePermissions()
-    setState(next)
+    setState((previous) => (samePermissions(previous, next) ? previous : next))
     storePermissions({
       foreground: next.foreground ? 'granted' : 'denied',
       background: next.background ? 'granted' : 'denied',
@@ -137,13 +140,16 @@ export function useGamePermissions() {
     }
   }, [])
 
-  return {
-    state,
-    foreground,
-    background,
-    notifications,
-    refresh,
-    requestForGame,
-    openSettings,
-  }
+  return useMemo(
+    () => ({
+      state,
+      foreground,
+      background,
+      notifications,
+      refresh,
+      requestForGame,
+      openSettings,
+    }),
+    [state, foreground, background, notifications, refresh, requestForGame, openSettings],
+  )
 }

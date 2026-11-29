@@ -8,6 +8,7 @@ import { lightMapStyle } from './mapStyle'
 import {
   MapViewport,
   regionFromViewport,
+  zoomFromRegion,
 } from './projection'
 import { TileMap } from './TileMap'
 
@@ -15,6 +16,7 @@ type MapProps = {
   center: LatLng
   zoom: number
   onCenterChange?: (center: LatLng) => void
+  onZoomChange?: (zoom: number) => void
   onPress?: (point: LatLng) => void
   interactive?: boolean
   style?: StyleProp<ViewStyle>
@@ -27,6 +29,7 @@ const GoogleBase = memo(function GoogleBase({
   center,
   zoom,
   onCenterChange,
+  onZoomChange,
   onPress,
   interactive = true,
   style,
@@ -55,7 +58,7 @@ const GoogleBase = memo(function GoogleBase({
         region={region}
         customMapStyle={lightMapStyle}
         scrollEnabled={interactive}
-        zoomEnabled={false}
+        zoomEnabled={interactive}
         rotateEnabled={false}
         pitchEnabled={false}
         toolbarEnabled={false}
@@ -66,9 +69,25 @@ const GoogleBase = memo(function GoogleBase({
           const coordinate = event.nativeEvent.coordinate
           onPress?.({ lat: coordinate.latitude, lng: coordinate.longitude })
         }}
-        onRegionChangeComplete={(next) => {
-          if (!interactive || !onCenterChange) return
-          onCenterChange({ lat: next.latitude, lng: next.longitude })
+        onRegionChangeComplete={(next, details) => {
+          if (!interactive) return
+          // Programmatic `region` updates also fire this callback. Ignore the
+          // pre-layout zero-size region (its delta pinned the zoom at 18) and
+          // any callback the native layer explicitly marks as non-gesture.
+          if (details?.isGesture === false) return
+          if (size.width < 50 || size.height < 50) return
+          if (onCenterChange) {
+            const moved =
+              Math.abs(next.latitude - center.lat) > 1e-7 ||
+              Math.abs(next.longitude - center.lng) > 1e-7
+            if (moved) onCenterChange({ lat: next.latitude, lng: next.longitude })
+          }
+          if (onZoomChange) {
+            const nextZoom = zoomFromRegion(next.latitudeDelta, size.height, next.latitude)
+            if (Number.isFinite(nextZoom) && Math.abs(nextZoom - zoom) > 0.05) {
+              onZoomChange(Math.max(11, Math.min(19, nextZoom)))
+            }
+          }
         }}
       />
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>

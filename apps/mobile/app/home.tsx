@@ -21,6 +21,7 @@ import { AccuracyCircle, MapCircle, MapMarker } from '../src/map/overlays'
 import { useNetStore } from '../src/net/store'
 import { useSession } from '../src/state/session'
 import { Avatar } from '../src/ui/Avatar'
+import { Digits } from '../src/ui/Digits'
 import { Icon } from '../src/ui/Icon'
 import { IconButton } from '../src/ui/IconButton'
 import { ListRow } from '../src/ui/ListRow'
@@ -63,8 +64,12 @@ export default function HomeScreen() {
   const profileRef = useRef<SheetModalHandle>(null)
 
   const snapPoints = useMemo(
-    () => [Math.round(height * 0.3), Math.round(height * 0.6), Math.round(height * 0.92)],
-    [height],
+    () => [
+      Math.round(height * 0.32) + insets.bottom,
+      Math.round(height * 0.6) + insets.bottom,
+      Math.round(height * 0.92) + insets.bottom,
+    ],
+    [height, insets.bottom],
   )
   const collapsedSnap = snapPoints[0] ?? Math.round(height * 0.3)
 
@@ -151,6 +156,7 @@ export default function HomeScreen() {
         center={mapCenter}
         zoom={zoom}
         onCenterChange={setMapCenter}
+        onZoomChange={setZoom}
         onPress={handleMapPress}
         attributionTop={false}
         attributionBottom={collapsedSnap + 80}
@@ -176,7 +182,6 @@ export default function HomeScreen() {
               viewport={viewport}
               kind="me"
               color={devOverride && DEV_TOOLING ? colors.coral : colors.cyan}
-              label={username}
               size={20}
             />
           </>
@@ -213,16 +218,6 @@ export default function HomeScreen() {
         pointerEvents="box-none"
         style={[styles.mapControls, { bottom: collapsedSnap + 82 }]}
       >
-        <IconButton
-          icon="plus"
-          accessibilityLabel="Zoom in"
-          onPress={() => setZoom((value) => Math.min(18, value + 1))}
-        />
-        <IconButton
-          icon="minus"
-          accessibilityLabel="Zoom out"
-          onPress={() => setZoom((value) => Math.max(12, value - 1))}
-        />
         <IconButton
           icon="locate"
           accessibilityLabel="Centre on my location"
@@ -268,7 +263,7 @@ export default function HomeScreen() {
         <BottomSheetScrollView
           contentContainerStyle={[
             styles.sheetContent,
-            { paddingBottom: Math.max(insets.bottom, space.md) + space.lg },
+            { paddingBottom: Math.max(insets.bottom, 24) + space.xl },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -341,49 +336,72 @@ export default function HomeScreen() {
             <ListRow
               key={lobby.id}
               title={lobby.name}
-              subtitle={`${modeLabel(lobby.mode)} · ${lobby.players}/${lobby.max}`}
+              subtitle={
+                <View style={styles.rowSubtitleRow}>
+                  <AppText variant="small" numberOfLines={1} style={styles.rowSubtitle}>
+                    {modeLabel(lobby.mode)} · {lobby.players}/{lobby.max} ·{' '}
+                  </AppText>
+                  <Digits variant="monoSmall" style={styles.rowSubtitle}>
+                    {formatKmShort(lobby.distanceKm)}
+                  </Digits>
+                </View>
+              }
               icon={MODE_ICON[lobby.mode]}
               iconBackground={lobby.mode === 'hide_seek' ? colors.coralSoft : colors.cyanSoft}
               iconColor={lobby.mode === 'hide_seek' ? colors.coralDark : colors.cyan}
               onPress={() => joinFromList(lobby)}
               trailing={
-                <View style={styles.rowTrailing}>
-                  <AppText variant="monoSmall" style={styles.rowDistance}>
-                    {formatKmShort(lobby.distanceKm)}
-                  </AppText>
-                  <Pill
-                    label={lobby.players >= lobby.max ? 'Full' : 'Join'}
-                    size="sm"
-                    variant={lobby.players >= lobby.max ? 'ghost' : 'primary'}
-                    disabled={lobby.players >= lobby.max}
-                    onPress={() => joinFromList(lobby)}
-                    haptic={false}
-                    style={styles.joinPill}
-                  />
-                </View>
+                <Pill
+                  label={lobby.players >= lobby.max ? 'Full' : 'Join'}
+                  size="sm"
+                  variant={lobby.players >= lobby.max ? 'ghost' : 'primary'}
+                  disabled={lobby.players >= lobby.max}
+                  onPress={() => joinFromList(lobby)}
+                  haptic={false}
+                />
               }
             />
           ))}
 
           {!lobbiesLoading && lobbies.length === 0 ? (
-            <View style={styles.empty}>
-              <View style={styles.emptyIcon}>
-                <Icon name="map" size={26} color={colors.muted} />
+            sheetIndex === 0 ? (
+              <View style={styles.emptyCompact}>
+                <View style={styles.emptyCompactCopy}>
+                  <AppText variant="label" numberOfLines={1}>
+                    No public games nearby
+                  </AppText>
+                  <AppText variant="small" numberOfLines={1}>
+                    Start one and share the code
+                  </AppText>
+                </View>
+                <Pill
+                  label="Create"
+                  icon="plus"
+                  size="sm"
+                  variant="secondary"
+                  onPress={goCreate}
+                />
               </View>
-              <AppText variant="label" align="center">
-                No public games nearby
-              </AppText>
-              <AppText variant="small" align="center" style={styles.emptyBody}>
-                Start one and share the 6-character code. Friends can join from anywhere.
-              </AppText>
-              <Pill
-                label="Create a game"
-                icon="plus"
-                size="sm"
-                variant="secondary"
-                onPress={goCreate}
-              />
-            </View>
+            ) : (
+              <View style={styles.empty}>
+                <View style={styles.emptyIcon}>
+                  <Icon name="map" size={26} color={colors.muted} />
+                </View>
+                <AppText variant="label" align="center">
+                  No public games nearby
+                </AppText>
+                <AppText variant="small" align="center" style={styles.emptyBody}>
+                  Start one and share the 6-character code. Friends can join from anywhere.
+                </AppText>
+                <Pill
+                  label="Create a game"
+                  icon="plus"
+                  size="sm"
+                  variant="secondary"
+                  onPress={goCreate}
+                />
+              </View>
+            )
           ) : null}
         </BottomSheetScrollView>
       </BottomSheet>
@@ -403,6 +421,16 @@ export default function HomeScreen() {
             title="Change name"
             subtitle="Visible to players in your lobby"
             onPress={changeName}
+            chevron
+          />
+          <ListRow
+            icon="route"
+            title="Past games"
+            subtitle="Replays of your finished games"
+            onPress={() => {
+              profileRef.current?.dismiss()
+              router.push('/history')
+            }}
             chevron
           />
           <ListRow
@@ -446,6 +474,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: layout.screenPadding,
+    zIndex: 30,
+    elevation: 30,
   },
   searchPill: {
     height: 56,
@@ -472,6 +502,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: layout.screenPadding,
     gap: 8,
+    zIndex: 20,
+    elevation: 20,
   },
   actions: {
     position: 'absolute',
@@ -479,6 +511,8 @@ const styles = StyleSheet.create({
     right: layout.screenPadding,
     flexDirection: 'row',
     gap: 10,
+    zIndex: 30,
+    elevation: 30,
   },
   actionSecondary: { flex: 1 },
   actionPrimary: { flex: 1.2 },
@@ -531,13 +565,20 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 3,
   },
-  rowDistance: { color: colors.muted },
-  joinPill: {},
+  rowSubtitle: { color: colors.muted },
+  rowSubtitleRow: { flexDirection: 'row', alignItems: 'center' },
   empty: {
     alignItems: 'center',
     gap: space.sm,
     paddingVertical: space.xl,
   },
+  emptyCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.sm,
+  },
+  emptyCompactCopy: { flex: 1, gap: 1 },
   emptyIcon: {
     width: 56,
     height: 56,

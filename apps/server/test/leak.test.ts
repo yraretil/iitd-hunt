@@ -33,6 +33,7 @@ const OUTBOUND_TYPES = {
   error: true,
   pong: true,
   replay: true,
+  my_games: true,
 } satisfies Record<OutboundT, true>
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2

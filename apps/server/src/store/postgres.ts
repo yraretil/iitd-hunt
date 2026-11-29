@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import postgres from 'postgres'
-import type { GameSettings } from '@den/shared'
+import type { GameSettings, Role } from '@den/shared'
 import { runMigrations } from './migrate'
 import type {
   CreateGameInput,
   FinishGameInput,
+  GameHistoryRecord,
   GameRecord,
   PlayerRecord,
   Store,
@@ -131,19 +132,20 @@ export class PostgresStore implements Store {
       `
       for (const playerId of input.playerIds) {
         await tx`
-          insert into game_players (game_id, player_id)
-          values (${input.id}, ${playerId})
+          insert into game_players (game_id, player_id, role)
+          values (${input.id}, ${playerId}, ${input.roles?.[playerId] ?? null})
           on conflict do nothing
         `
       }
     })
   }
 
-  async addGamePlayer(gameId: string, playerId: string): Promise<void> {
+  async addGamePlayer(gameId: string, playerId: string, role?: Role): Promise<void> {
     await this.sql`
-      insert into game_players (game_id, player_id)
-      values (${gameId}, ${playerId})
-      on conflict do nothing
+      insert into game_players (game_id, player_id, role)
+      values (${gameId}, ${playerId}, ${role ?? null})
+      on conflict (game_id, player_id) do update
+        set role = coalesce(excluded.role, game_players.role)
     `
   }
 
@@ -172,6 +174,44 @@ export class PostgresStore implements Store {
       where game_id = ${gameId} and player_id = ${playerId} limit 1
     `
     return rows.length > 0
+  }
+
+  async listGamesForPlayer(playerId: string, limit: number): Promise<GameHistoryRecord[]> {
+    type Row = {
+      id: string
+      mode: string
+      ended_at: Date
+      winner: string | null
+      my_role: string | null
+      player_names: string[]
+    }
+    const rows = await this.sql<Row[]>`
+      select g.id,
+             g.mode,
+             g.ended_at,
+             g.winner,
+             mine.role as my_role,
+             array_agg(p.name order by p.name) as player_names
+      from games g
+      join game_players mine on mine.game_id = g.id and mine.player_id = ${playerId}
+      join game_players gp on gp.game_id = g.id
+      join players p on p.id = gp.player_id
+      where g.ended_at is not null
+      group by g.id, g.mode, g.ended_at, g.winner, mine.role
+      order by g.ended_at desc
+      limit ${Math.max(0, limit)}
+    `
+    return rows.map((row) => ({
+      gameId: row.id,
+      mode: row.mode === 'manhunt' ? 'manhunt' : 'hide_seek',
+      endedAt: row.ended_at.getTime(),
+      winner: row.winner,
+      myRole:
+        row.my_role === 'hider' || row.my_role === 'denner' || row.my_role === 'spectator'
+          ? (row.my_role as Role)
+          : null,
+      playerNames: row.player_names,
+    }))
   }
 
   async saveReplay(gameId: string, data: Buffer, now: number): Promise<void> {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -35,7 +35,9 @@ export default function JoinScreen() {
   const { width } = useWindowDimensions()
   const status = useNetStore((s) => s.status)
   const joinLobby = useNetStore((s) => s.joinLobby)
+  const lastError = useNetStore((s) => s.lastError)
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null)
+  const submittedAt = useRef(0)
   const [code, setCode] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
@@ -45,8 +47,18 @@ export default function JoinScreen() {
     [width],
   )
 
+  // A rejected join must release the spinner. Without this, a "game started"
+  // or "not found" error leaves the button loading forever.
+  useEffect(() => {
+    if (!submitted) return
+    if (lastError && lastError.at >= submittedAt.current) setSubmitted(false)
+    const timer = setTimeout(() => setSubmitted(false), 6000)
+    return () => clearTimeout(timer)
+  }, [lastError, submitted])
+
   const join = () => {
     if (!complete || submitted) return
+    submittedAt.current = Date.now()
     setSubmitted(true)
     const ok = joinLobby(code)
     if (!ok) {

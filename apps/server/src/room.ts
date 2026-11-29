@@ -26,6 +26,8 @@ import type {
   Output,
   PlayerId,
   PlayerView,
+  Role,
+  GameWinner,
 } from '@den/shared'
 import type { Clock } from './clock'
 import { describeError } from './errors'
@@ -94,9 +96,9 @@ export class Room {
   phase: EnginePhase = 'lobby'
   startedAt: number | null = null
   endedAt: number | null = null
-  winner: string | null = null
+  winner: GameWinner | null = null
   /** Everyone who was ever a participant, including late joiners and leavers. */
-  readonly participants = new Map<PlayerId, { name: string; role: string }>()
+  readonly participants = new Map<PlayerId, { name: string; role: Role }>()
 
   private readonly st: ReturnType<typeof createGame>
   private readonly members = new Map<PlayerId, Member>()
@@ -227,7 +229,7 @@ export class Room {
       // the join row, so a very short game cannot race its own insert.
       const gameId = this.id
       this.persistChain = this.persistChain
-        .then(() => this.deps.store.addGamePlayer(gameId, playerId))
+        .then(() => this.deps.store.addGamePlayer(gameId, playerId, role))
         .catch((err) => {
           log.error('late-join persistence failed', {
             gameId,
@@ -520,6 +522,9 @@ export class Room {
         settings: this.settings,
         startedAt: now,
         playerIds,
+        roles: Object.fromEntries(
+          [...this.participants].map(([id, info]) => [id, info.role as 'hider' | 'denner']),
+        ),
       })
       .catch((err) => {
         log.error('game persistence failed', {
@@ -686,7 +691,7 @@ export class Room {
     return fallback ?? this.phase
   }
 
-  private roleOf(playerId: PlayerId): string | null {
+  private roleOf(playerId: PlayerId): Role | null {
     if (!this.members.has(playerId)) return null
     try {
       return project(this.st, playerId, this.now).me.role
@@ -722,7 +727,10 @@ export class Room {
   private observeNotice(notice: Notice): void {
     const record = notice as unknown as Record<string, unknown>
     if (record.type !== 'game_over') return
-    if (typeof record.winner === 'string') this.winner = record.winner
+    const winner = record.winner
+    if (winner === 'hiders' || winner === 'denners' || winner === 'aborted') {
+      this.winner = winner
+    }
   }
 
   // ------------------------------------------------------------------- views
@@ -876,7 +884,7 @@ export class Room {
     this.scheduleEndedIdleCheck()
   }
 
-  private deriveWinner(): string {
+  private deriveWinner(): GameWinner {
     const hostView = this.lastViews.get(this.hostId)
     if (this.phase === 'ended' && hostView && hostView.hidersLeft === 0) return 'denners'
     return 'hiders'

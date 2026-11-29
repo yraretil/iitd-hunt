@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto'
+import type { Role } from '@den/shared'
 import type {
   CreateGameInput,
   FinishGameInput,
+  GameHistoryRecord,
   GameRecord,
   PlayerRecord,
   Store,
 } from './types'
 
-type MemoryGame = GameRecord & { playerSet: Set<string> }
+type MemoryGame = GameRecord & {
+  playerSet: Set<string>
+  roles: Map<string, Role>
+  order: string[]
+}
 
 /**
  * In-memory persistence, used when `DATABASE_URL` is unset.
@@ -85,14 +91,22 @@ export class MemoryStore implements Store {
       winner: null,
       playerIds: [...input.playerIds],
       playerSet: new Set(input.playerIds),
+      order: [...input.playerIds],
+      roles: new Map(
+        Object.entries(input.roles ?? {}).map(([id, role]) => [id, role]),
+      ),
     })
   }
 
-  async addGamePlayer(gameId: string, playerId: string): Promise<void> {
+  async addGamePlayer(gameId: string, playerId: string, role?: Role): Promise<void> {
     const game = this.games.get(gameId)
-    if (!game || game.playerSet.has(playerId)) return
-    game.playerSet.add(playerId)
-    game.playerIds.push(playerId)
+    if (!game) return
+    if (!game.playerSet.has(playerId)) {
+      game.playerSet.add(playerId)
+      game.playerIds.push(playerId)
+      game.order.push(playerId)
+    }
+    if (role) game.roles.set(playerId, role)
   }
 
   async finishGame(gameId: string, input: FinishGameInput): Promise<void> {
@@ -107,12 +121,34 @@ export class MemoryStore implements Store {
   async getGame(gameId: string): Promise<GameRecord | null> {
     const game = this.games.get(gameId)
     if (!game) return null
-    const { playerSet: _ignored, ...record } = game
+    const { playerSet: _ignored, roles: _roles, order: _order, ...record } = game
     return { ...record, playerIds: [...record.playerIds] }
   }
 
   async isGamePlayer(gameId: string, playerId: string): Promise<boolean> {
     return this.games.get(gameId)?.playerSet.has(playerId) ?? false
+  }
+
+  async listGamesForPlayer(playerId: string, limit: number): Promise<GameHistoryRecord[]> {
+    const rows: GameHistoryRecord[] = []
+    for (const game of this.games.values()) {
+      if (game.endedAt === null || !game.playerSet.has(playerId)) continue
+      const playerNames: string[] = []
+      for (const id of game.order) {
+        const player = this.players.get(id)
+        if (player) playerNames.push(player.name)
+      }
+      rows.push({
+        gameId: game.id,
+        mode: game.mode,
+        endedAt: game.endedAt,
+        winner: game.winner,
+        myRole: game.roles.get(playerId) ?? null,
+        playerNames,
+      })
+    }
+    rows.sort((a, b) => b.endedAt - a.endedAt)
+    return rows.slice(0, Math.max(0, limit))
   }
 
   async saveReplay(gameId: string, data: Buffer, now: number): Promise<void> {

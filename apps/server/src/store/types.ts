@@ -1,4 +1,4 @@
-import type { GameSettings } from '@den/shared'
+import type { GameSettings, Role } from '@den/shared'
 
 /** Persisted player identity. The raw device id is never stored, only its hash. */
 export type PlayerRecord = {
@@ -26,6 +26,20 @@ export type CreateGameInput = {
   settings: GameSettings
   startedAt: number
   playerIds: string[]
+  /** Role at kickoff, keyed by player id. Used to label a player's result. */
+  roles?: Record<string, Role>
+}
+
+/** One finished game in a player's history. */
+export type GameHistoryRecord = {
+  gameId: string
+  mode: GameSettings['mode']
+  endedAt: number
+  winner: string | null
+  /** The requesting player's starting role; null for rows predating role capture. */
+  myRole: Role | null
+  /** Display names of every participant, in join order where known. */
+  playerNames: string[]
 }
 
 export type FinishGameInput = {
@@ -53,10 +67,12 @@ export interface Store {
   touchPlayer(id: string, now: number, name?: string): Promise<void>
 
   createGame(input: CreateGameInput): Promise<void>
-  addGamePlayer(gameId: string, playerId: string): Promise<void>
+  addGamePlayer(gameId: string, playerId: string, role?: Role): Promise<void>
   finishGame(gameId: string, input: FinishGameInput): Promise<void>
   getGame(gameId: string): Promise<GameRecord | null>
   isGamePlayer(gameId: string, playerId: string): Promise<boolean>
+  /** Finished games this player took part in, newest first. */
+  listGamesForPlayer(playerId: string, limit: number): Promise<GameHistoryRecord[]>
 
   /** Stores the gzipped JSON replay for a finished game (idempotent). */
   saveReplay(gameId: string, data: Buffer, now: number): Promise<void>

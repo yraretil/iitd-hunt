@@ -1,5 +1,27 @@
 # Changelog
 
+## Phase 8 — Replay
+- Compact versioned replay format (delta-encoded tracks) with a shared decoder that reconstructs game state at any
+  time; past-games list and replay viewer with role-coloured paths, zone animation, locks, blobs, decoys, tags,
+  blackouts and flags on a 1x–32x timeline.
+
+## Phase 7 — Background location and alerts
+- Foreground-service location tracking only while a game runs, adaptive GPS profiles, mocked-location and
+  location-lost reporting, alert channels and background notifications for proximity, tracking and tags.
+
+## Phases 4–6 — In-game experience
+- Map-first game screen: status pill, contextual primary action (lock, relocate, tag, confirm/dispute), decoys,
+  players and host panel; zone, next-zone, count/freeze circles, hide circle and fuzzy blobs; hot/cold compass with
+  haptics; blackout, outside-zone warning, zombie and spectator transitions; game-over summary.
+
+## Phase 8 — Replays
+- Versioned, compact replay documents (`v: 1`): delta-encoded microdegree tracks, event timeline, settings and
+  player roles; pure shared decoder/state-at-time helpers with tests against a headless simulated game.
+- Server game history (`list_my_games` -> `my_games`) with per-player results, role persistence migration, and a
+  payload ceiling for replay frames.
+- Mobile past-games list and full-bleed replay viewer: role-coloured real paths, animated zone, locks/blobs, decoys,
+  tag pulses, blackouts, flags, event-ticked scrubber, 1x-32x playback and an event sheet.
+
 ## Phase 3 — Mobile shell
 - Expo app (`apps/mobile`, Android dev build): onboarding, username, home map with nearby public lobbies, join by
   code, lobby room with presets, advanced settings and a draggable play-area circle, in-game map shell.

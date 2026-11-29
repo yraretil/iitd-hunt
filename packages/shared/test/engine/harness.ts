@@ -32,6 +32,7 @@ import type {
   Intent,
   LatLng,
   PlayerId,
+  ReplayEvent,
   Rng,
 } from '../../src/index'
 
@@ -111,6 +112,8 @@ export class Harness {
   private lastFixTs = new Map<PlayerId, number>()
   accuracy = new Map<PlayerId, number>()
   notices = new Map<PlayerId, Notice[]>()
+  /** Every engine replay log entry, in emission order. */
+  allLogs: ReplayEvent[] = []
   allNotices: Array<{ at: number; to: PlayerId[] | 'all'; notice: Notice }> = []
   rejections: Array<{ at: number; playerId: PlayerId; reason: string }> = []
   last: Out | null = null
@@ -371,6 +374,7 @@ export class Harness {
   private record(out: Out): void {
     if (!out) return
     this.last = out
+    if (out.log) this.allLogs.push(...out.log)
     if (out.rejected) {
       this.rejections.push({
         at: this.now,

@@ -8,7 +8,7 @@ import { colors, radius, shadow, space } from './tokens'
 
 export type ListRowProps = {
   title: string
-  subtitle?: string
+  subtitle?: string | ReactNode
   icon?: IconName
   iconNode?: ReactNode
   iconBackground?: string
@@ -48,9 +48,13 @@ export function ListRow({
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="small" numberOfLines={1} style={styles.subtitle}>
-            {subtitle}
-          </AppText>
+          typeof subtitle === 'string' ? (
+            <AppText variant="small" numberOfLines={1} style={styles.subtitle}>
+              {subtitle}
+            </AppText>
+          ) : (
+            subtitle
+          )
         ) : null}
       </View>
       {accessory}
@@ -64,7 +68,9 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityLabel={
+        typeof subtitle === 'string' ? `${title}, ${subtitle}` : title
+      }
       disabled={disabled}
       onPress={() => {
         void Haptics.selectionAsync()

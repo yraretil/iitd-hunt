@@ -7,6 +7,7 @@ import {
   BottomSheetScrollView,
   BottomSheetView,
 } from '@gorhom/bottom-sheet'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { colors, radius } from './tokens'
 
@@ -44,6 +45,7 @@ export const SheetModal = forwardRef<SheetModalHandle, SheetModalProps>(function
   ref,
 ) {
   const modalRef = useRef<BottomSheetModal>(null)
+  const insets = useSafeAreaInsets()
 
   useImperativeHandle(ref, () => ({
     present: () => modalRef.current?.present(),
@@ -63,7 +65,10 @@ export const SheetModal = forwardRef<SheetModalHandle, SheetModalProps>(function
     [],
   )
 
-  const padding = { paddingHorizontal: contentPadding, paddingBottom: 32 }
+  const padding = {
+    paddingHorizontal: contentPadding,
+    paddingBottom: Math.max(insets.bottom, 20) + 20,
+  }
 
   return (
     <BottomSheetModal

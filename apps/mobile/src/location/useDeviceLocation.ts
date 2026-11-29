@@ -3,6 +3,7 @@ import * as Location from 'expo-location'
 
 import { toFix } from './fix'
 import { useLocationStore } from './store'
+import { cleanupStaleGameTracking } from './tracking'
 
 /**
  * One low-power fix for the home map. Never starts continuous tracking; if the
@@ -43,6 +44,9 @@ export function useDeviceLocation() {
   useEffect(() => {
     if (loaded.current) return
     loaded.current = true
+    // Landing on the home map with no game is the app-start cleanup point for
+    // a location task left registered by a previous process (SPEC §6.5).
+    void cleanupStaleGameTracking()
     void load(false)
   }, [load])
 

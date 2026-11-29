@@ -15,7 +15,6 @@ import { create } from 'zustand'
 import { showToast } from '../ui/Toast'
 import { useSession } from '../state/session'
 import { DenSocket } from './client'
-import { noticeText } from './formatNotice'
 import { applyViewPatch } from './parse'
 import type { ConnectionStatus, Notice, NoticeEntry, PlayerView } from './types'
 
@@ -130,7 +129,7 @@ export const useNetStore = create<NetState & { handleMessage: (message: ServerMe
 
     leaveLobby: () => {
       send({ t: 'leave_lobby' })
-      set({ lobby: null, view: null })
+      set({ lobby: null, view: null, notices: [], lastNotice: null })
     },
 
     updateSettings: (patch) => send({ t: 'update_settings', patch }),
@@ -183,7 +182,9 @@ export const useNetStore = create<NetState & { handleMessage: (message: ServerMe
             lastNotice: message.notice,
             notices: [...state.notices.slice(-29), entry],
           }))
-          showToast(noticeText(message.notice), message.notice.type === 'eliminated' ? 'error' : 'default')
+          // Game notices render as deliberate in-game banners; the lobby does
+          // not use them. Keeping the toast off here also avoids a phase-change
+          // toast racing the first in-game view and covering the timer.
           break
         }
         case 'error': {

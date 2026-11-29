@@ -26,6 +26,8 @@ export type Connection = {
   lastRateLimitErrorAt: number
   /** Last time a replay was requested, for a per-connection cooldown. */
   lastReplayRequestAt: number
+  /** Last time game history was requested, for a per-connection cooldown. */
+  lastHistoryRequestAt: number
   /** Set once the socket is closing/closed; `send` also checks readyState. */
   closed: boolean
   /** Guards against concurrent hello handling on one socket. */
@@ -54,6 +56,7 @@ export function createConnection(socket: WebSocket, ip: string): Connection {
     abuseCount: 0,
     lastRateLimitErrorAt: 0,
     lastReplayRequestAt: 0,
+    lastHistoryRequestAt: 0,
     closed: false,
     authInFlight: false,
     authTimer: null,

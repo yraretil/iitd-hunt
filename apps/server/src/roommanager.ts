@@ -20,8 +20,16 @@ import type { Store } from './store/types'
 const gunzipAsync = promisify(gunzip)
 
 const CLEANUP_INTERVAL_MS = 60 * 60_000
-const REPLAY_REQUEST_COOLDOWN_MS = 5_000
+const REPLAY_REQUEST_COOLDOWN_MS = 1_500
 const PUBLIC_LIST_LIMIT = 50
+const HISTORY_LIMIT = 40
+/**
+ * Hard ceiling for one decompressed replay frame. The compact v1 format keeps
+ * a 12-player, 45-minute game around 0.2-0.4 MB; this exists so a pathological
+ * document cannot pin a socket or a phone. Oversized legacy documents are
+ * reported unavailable instead of killing the connection.
+ */
+const MAX_REPLAY_WIRE_BYTES = 2_500_000
 
 /**
  * Owns every room and the global lookups: code -> room, player -> room.
@@ -229,6 +237,9 @@ export class RoomManager {
       case 'get_replay':
         await this.getReplay(conn, msg.gameId)
         return
+      case 'list_my_games':
+        await this.listMyGames(conn)
+        return
       case 'hello':
         // Auth is handled before dispatch; a second hello is a protocol error.
         sendError(conn, 'already_authenticated', 'hello has already been accepted')
@@ -295,6 +306,40 @@ export class RoomManager {
 
   // ------------------------------------------------------------------ replays
 
+  /** Finished games for the authenticated player, newest first. */
+  private async listMyGames(conn: Connection): Promise<void> {
+    const playerId = conn.playerId
+    if (!playerId) {
+      sendError(conn, 'unauthenticated', 'hello first')
+      return
+    }
+    const now = Date.now()
+    if (now - conn.lastHistoryRequestAt < 1_000) {
+      sendError(conn, 'rate_limited', 'history requests are rate limited')
+      return
+    }
+    conn.lastHistoryRequestAt = now
+    let rows
+    try {
+      rows = await this.deps.store.listGamesForPlayer(playerId, HISTORY_LIMIT)
+    } catch (err) {
+      log.error('history lookup failed', {
+        error: err instanceof Error ? err.name : typeof err,
+      })
+      sendError(conn, 'server_error', 'could not load game history')
+      return
+    }
+    const items = rows.map((row) => ({
+      gameId: row.gameId,
+      mode: row.mode,
+      endedAt: row.endedAt,
+      winner: row.winner,
+      myResult: resultFor(row.myRole, row.winner),
+      players: row.playerNames,
+    }))
+    send(conn, { t: 'my_games', items })
+  }
+
   private async getReplay(conn: Connection, gameId: string): Promise<void> {
     const playerId = conn.playerId
     if (!playerId) {
@@ -342,6 +387,12 @@ export class RoomManager {
         return
       }
       const json = await gunzipAsync(compressed)
+      if (json.byteLength > MAX_REPLAY_WIRE_BYTES) {
+        // A single frame this large would be a memory spike on a low-end phone.
+        log.warn('replay exceeds wire limit', { gameId, bytes: json.byteLength })
+        sendError(conn, 'not_available', 'replay is too large to open')
+        return
+      }
       const replay: unknown = JSON.parse(json.toString('utf8'))
       send(conn, { t: 'replay', gameId, replay })
     } catch (err) {
@@ -409,4 +460,20 @@ export class RoomManager {
     this.byCode.clear()
     this.playerRooms.clear()
   }
+}
+
+/**
+ * A player's outcome from their starting role and the winning side. Zombies
+ * are judged as the hider they started as, which is how the result screen
+ * reads after a conversion.
+ */
+function resultFor(
+  role: 'hider' | 'denner' | 'spectator' | null,
+  winner: string | null,
+): 'won' | 'lost' | 'aborted' | 'unknown' {
+  if (winner === 'aborted') return 'aborted'
+  if (role === null || role === 'spectator') return 'unknown'
+  if (winner === 'hiders') return role === 'hider' ? 'won' : 'lost'
+  if (winner === 'denners') return role === 'denner' ? 'won' : 'lost'
+  return 'unknown'
 }

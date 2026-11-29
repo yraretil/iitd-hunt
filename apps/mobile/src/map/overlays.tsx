@@ -68,6 +68,75 @@ export function AccuracyCircle({
   )
 }
 
+/**
+ * A hider blob: deliberately fuzzy. Soft fill, a faint dashed ring and an
+ * inner haze read as "somewhere in here" without looking like a hard target.
+ * No name and no marker is ever drawn inside it.
+ */
+export const BlobCircle = React.memo(function BlobCircle({
+  circle,
+  viewport,
+}: {
+  circle: Circle
+  viewport: MapViewport
+}) {
+  const center = project(circle.center, viewport)
+  const mpp = metresPerPixel(circle.center.lat, viewport.zoom)
+  const radiusPx = circle.radius / mpp
+  return (
+    <Svg pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'visible' }]}>
+      <SvgCircle cx={center.x} cy={center.y} r={radiusPx * 1.05} fill="rgba(242,101,79,0.055)" />
+      <SvgCircle
+        cx={center.x}
+        cy={center.y}
+        r={radiusPx}
+        stroke="rgba(242,101,79,0.52)"
+        strokeWidth={1.4}
+        strokeDasharray="5 7"
+        fill="rgba(242,101,79,0.04)"
+      />
+      <SvgCircle
+        cx={center.x}
+        cy={center.y}
+        r={radiusPx * 0.62}
+        stroke="rgba(242,101,79,0.18)"
+        strokeWidth={1}
+        fill="rgba(242,101,79,0.035)"
+      />
+    </Svg>
+  )
+})
+
+/** A small floating pill anchored to a map point; clamped to the viewport. */
+export function MapLabel({
+  point,
+  viewport,
+  text,
+  tone = colors.ink,
+  background = colors.white,
+  offsetY = -10,
+  maxWidth = 196,
+}: {
+  point: LatLng
+  viewport: MapViewport
+  text: string
+  tone?: string
+  background?: string
+  offsetY?: number
+  maxWidth?: number
+}) {
+  const position = project(point, viewport)
+  const left = Math.max(8, Math.min(viewport.width - maxWidth - 8, position.x - maxWidth / 2))
+  const top = Math.max(8, Math.min(viewport.height - 40, position.y + offsetY))
+  return (
+    <View pointerEvents="none" style={[styles.mapLabel, { left, top, maxWidth, backgroundColor: background }]}>
+      <AppText variant="small" numberOfLines={1} style={[styles.mapLabelText, { color: tone }]}>
+        {text}
+      </AppText>
+    </View>
+  )
+}
+
 type MarkerProps = {
   point: LatLng
   viewport: MapViewport
@@ -242,7 +311,7 @@ export function PlayAreaEditor({
               <View style={[styles.radiusGrip, { backgroundColor: accent }]} />
             </View>
             <View style={styles.radiusLabel}>
-              <AppText variant="monoSmall" style={styles.radiusLabelText}>
+              <AppText variant="monoSmall" numberOfLines={1} style={styles.radiusLabelText}>
                 {Math.round(circle.radius)} m
               </AppText>
             </View>
@@ -325,13 +394,27 @@ const styles = StyleSheet.create({
   radiusLabel: {
     position: 'absolute',
     bottom: 52,
+    left: -14,
+    minWidth: 84,
     backgroundColor: colors.ink,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.full,
+    alignItems: 'center',
   },
   radiusLabelText: {
     color: colors.white,
     fontSize: 13,
+  },
+  mapLabel: {
+    position: 'absolute',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    ...shadow.soft,
+  },
+  mapLabelText: {
+    fontWeight: '600',
+    textAlign: 'center',
   },
 })
