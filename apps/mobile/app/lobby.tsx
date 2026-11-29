@@ -9,7 +9,11 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
-import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet'
+import BottomSheet, {
+  BottomSheetFooter,
+  BottomSheetScrollView,
+  type BottomSheetFooterProps,
+} from '@gorhom/bottom-sheet'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 import type { Circle, GameSettings, LobbyPlayer, PresetKey } from '@den/shared'
@@ -102,11 +106,12 @@ export default function LobbyScreen() {
   const isHost = lobby ? lobby.hostId === playerId : isNew
   const snapPoints = useMemo(
     () => [
-      Math.round(height * 0.29) + insets.bottom,
+      Math.round(height * 0.36) + insets.bottom,
       Math.round(height * 0.62) + insets.bottom,
-      Math.round(height * 0.92) + insets.bottom,
+      // Fully open stops just under the top bar (top inset + 8 + 52 + gap).
+      Math.round(height - insets.top - 76) + insets.bottom,
     ],
-    [height, insets.bottom],
+    [height, insets.bottom, insets.top],
   )
   const collapsedSnap = snapPoints[0] ?? Math.round(height * 0.29)
 
@@ -248,6 +253,28 @@ export default function LobbyScreen() {
     updateSettings(effectiveSettings)
     startGame()
   }
+
+  const renderFooter = (props: BottomSheetFooterProps) => (
+    <BottomSheetFooter {...props}>
+      <View style={[styles.startBar, { paddingBottom: insets.bottom + space.sm }]}>
+        <Pill
+          label={
+            !isHost
+              ? 'Waiting for host'
+              : players.length < 2
+                ? 'Waiting for 1 more player'
+                : 'Start game'
+          }
+          icon={isHost ? 'play' : 'clock'}
+          size="lg"
+          fullWidth
+          variant={canStart ? 'primary' : 'secondary'}
+          disabled={!canStart}
+          onPress={() => void onStart()}
+        />
+      </View>
+    </BottomSheetFooter>
+  )
 
   const onStart = async () => {
     if (!isHost) return
@@ -410,29 +437,17 @@ export default function LobbyScreen() {
         ) : null}
       </View>
 
-      <View pointerEvents="box-none" style={[styles.mapControls, { bottom: collapsedSnap + 84 }]}>
+      <View
+        pointerEvents={sheetIndex === 0 ? 'box-none' : 'none'}
+        style={[
+          styles.mapControls,
+          { bottom: collapsedSnap + 12, opacity: sheetIndex === 0 ? 1 : 0 },
+        ]}
+      >
         <IconButton
           icon="locate"
           accessibilityLabel="Fit play area"
           onPress={() => setZoom(fitZoom(area.center.lat, height, area.radius))}
-        />
-      </View>
-
-      <View pointerEvents="box-none" style={[styles.startBar, { bottom: collapsedSnap + 12 }]}>
-        <Pill
-          label={
-            !isHost
-              ? 'Waiting for host'
-              : players.length < 2
-                ? 'Need 2+ players'
-                : 'Start game'
-          }
-          icon={isHost ? 'play' : 'clock'}
-          size="lg"
-          fullWidth
-          variant={canStart ? 'primary' : 'secondary'}
-          disabled={!canStart}
-          onPress={() => void onStart()}
         />
       </View>
 
@@ -446,11 +461,12 @@ export default function LobbyScreen() {
         enablePanDownToClose={false}
         enableDynamicSizing={false}
         animateOnMount
+        footerComponent={renderFooter}
       >
         <BottomSheetScrollView
           contentContainerStyle={[
             styles.sheetContent,
-            { paddingBottom: Math.max(insets.bottom, space.md) + space.xxl },
+            { paddingBottom: START_FOOTER_HEIGHT + insets.bottom + space.lg },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -693,6 +709,9 @@ function PermissionLine({ title, body }: { title: string; body: string }) {
   )
 }
 
+/** Start pill (lg) plus top padding, pinned to the bottom of the setup sheet. */
+const START_FOOTER_HEIGHT = 72
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
@@ -767,11 +786,9 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
   startBar: {
-    position: 'absolute',
-    left: layout.screenPadding,
-    right: layout.screenPadding,
-    zIndex: 30,
-    elevation: 30,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: space.sm,
+    backgroundColor: colors.surface,
   },
   sheetContent: {
     paddingHorizontal: layout.screenPadding,
