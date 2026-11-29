@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(21,23,26,0.30)',
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,

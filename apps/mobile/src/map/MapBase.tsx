@@ -4,8 +4,10 @@ import MapView, { PROVIDER_GOOGLE, type Region } from 'react-native-maps'
 import type { LatLng } from '@den/shared'
 
 import { MAPS_CONFIGURED } from '../constants/env'
+import { colors } from '../ui/tokens'
+import { isDarkTheme } from '../ui/theme'
 import { MapKindContext } from './context'
-import { lightMapStyle } from './mapStyle'
+import { darkMapStyle, lightMapStyle } from './mapStyle'
 import { MapViewport, zoomFromRegion } from './projection'
 import { TileMap } from './TileMap'
 
@@ -139,7 +141,7 @@ const GoogleBase = memo(function GoogleBase({
             heading: 0,
             pitch: 0,
           }}
-          customMapStyle={lightMapStyle}
+          customMapStyle={isDarkTheme ? darkMapStyle : lightMapStyle}
           scrollEnabled={interactive}
           zoomEnabled={interactive}
           rotateEnabled={false}
@@ -175,5 +177,5 @@ export function MapBase(props: MapProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#ECEBE4' },
+  root: { flex: 1, backgroundColor: colors.mapBase },
 })

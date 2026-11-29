@@ -285,7 +285,7 @@ export function TileMap({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#ECEBE4',
+    backgroundColor: colors.mapBase,
     overflow: 'hidden',
   },
   wash: {
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(255,255,255,0.82)',
+    backgroundColor: colors.glass,
   },
   attributionText: {
     fontSize: 13,

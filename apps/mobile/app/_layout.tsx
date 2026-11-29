@@ -17,6 +17,7 @@ import '../src/location/tracking'
 import { BottomSheetModalProvider } from '../src/ui/Sheet'
 import { ToastHost } from '../src/ui/Toast'
 import { colors, fonts } from '../src/ui/tokens'
+import { isDarkTheme } from '../src/ui/theme'
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
@@ -93,7 +94,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <BottomSheetModalProvider>
-          <StatusBar style="dark" />
+          <StatusBar style={isDarkTheme ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               headerShown: false,

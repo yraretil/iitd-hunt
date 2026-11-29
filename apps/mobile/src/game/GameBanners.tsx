@@ -14,7 +14,7 @@ import Animated, {
 import type { NoticeEntry, PlayerView } from '../net/types'
 import { Icon, IconName } from '../ui/Icon'
 import { AppText } from '../ui/Text'
-import { colors, radius, shadow } from '../ui/tokens'
+import { colors, radius, shadow, withAlpha } from '../ui/tokens'
 import { formatClock } from '../util/format'
 import { formatNoticeText } from './noticeCopy'
 
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: 'rgba(255,255,255,0.96)',
+    backgroundColor: colors.surface,
     borderRadius: radius.sm,
     paddingRight: 12,
     paddingVertical: 8,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderWidth: 3,
-    borderColor: 'rgba(198,66,52,0.55)',
+    borderColor: withAlpha(colors.danger, 0.55),
     borderRadius: 2,
   },
 })

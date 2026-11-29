@@ -11,7 +11,16 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated'
+import Animated, {
+  cancelAnimation,
+  FadeIn,
+  SlideInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated'
 import * as Haptics from 'expo-haptics'
 import type { GameWinner, Intent, LatLng } from '@den/shared'
 
@@ -54,7 +63,6 @@ import { useNetStore } from '../src/net/store'
 import type { Role } from '../src/net/types'
 import { Icon } from '../src/ui/Icon'
 import { IconButton } from '../src/ui/IconButton'
-import { LocationSharingIndicator } from '../src/ui/LocationSharing'
 import { Pill } from '../src/ui/Pill'
 import { AppText } from '../src/ui/Text'
 import { showToast } from '../src/ui/Toast'
@@ -472,17 +480,11 @@ export default function GameScreen() {
                   {view.hidersLeft}
                 </AppText>
               </View>
+              <SharingDot active={tracking} />
             </View>
-            <IconButton
-              icon="dots"
-              accessibilityLabel="Players, rules and host controls"
-              variant="light"
-              onPress={openPlayers}
-            />
           </View>
 
-          <View pointerEvents="box-none" style={[styles.statusStack, { top: insets.top + 68 }]}>
-            <LocationSharingIndicator active={tracking} compact />
+          <View pointerEvents="box-none" style={[styles.statusStack, { top: insets.top + 64 }]}>
             {backgroundWarning ? (
               <Pressable
                 accessibilityRole="button"
@@ -529,18 +531,25 @@ export default function GameScreen() {
           {showSecondary ? (
             <View pointerEvents="box-none" style={[styles.bottom, { bottom: insets.bottom + 16 }]}>
               {me.pendingTag ? (
-                <TagCard
-                  byName={me.pendingTag.byName}
-                  autoConfirmAt={me.pendingTag.autoConfirmAt}
-                  now={now}
-                  totalMs={tagTotalMs}
-                  onConfirm={() =>
-                    act({ kind: 'tag_response', tagId: me.pendingTag!.tagId, accept: true })
-                  }
-                  onDispute={() =>
-                    act({ kind: 'tag_response', tagId: me.pendingTag!.tagId, accept: false })
-                  }
-                />
+                <>
+                  {/* The ⋯ menu now lives in the bottom row; keep the same
+                      entry reachable while a tag response takes the row over. */}
+                  <View style={styles.secondaryRow}>
+                    <SecondaryPill icon="users" label="Players" onPress={openPlayers} />
+                  </View>
+                  <TagCard
+                    byName={me.pendingTag.byName}
+                    autoConfirmAt={me.pendingTag.autoConfirmAt}
+                    now={now}
+                    totalMs={tagTotalMs}
+                    onConfirm={() =>
+                      act({ kind: 'tag_response', tagId: me.pendingTag!.tagId, accept: true })
+                    }
+                    onDispute={() =>
+                      act({ kind: 'tag_response', tagId: me.pendingTag!.tagId, accept: false })
+                    }
+                  />
+                </>
               ) : (
                 <>
                   <View style={styles.secondaryRow}>
@@ -623,20 +632,47 @@ export default function GameScreen() {
   )
 }
 
+/** Is this phone currently sharing its location? Green and pulsing when live. */
+function SharingDot({ active }: { active: boolean }) {
+  const pulse = useSharedValue(1)
+
+  useEffect(() => {
+    if (!active) {
+      cancelAnimation(pulse)
+      pulse.value = 1
+      return
+    }
+    pulse.value = withRepeat(
+      withSequence(withTiming(0.3, { duration: 900 }), withTiming(1, { duration: 900 })),
+      -1,
+      false,
+    )
+    return () => cancelAnimation(pulse)
+  }, [active, pulse])
+
+  const dotStyle = useAnimatedStyle(() => ({ opacity: pulse.value }))
+
+  return (
+    <Animated.View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={active ? 'Sharing location' : 'Location off'}
+      style={[styles.shareDot, active ? styles.shareDotLive : styles.shareDotOff, dotStyle]}
+    />
+  )
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   top: {
     position: 'absolute',
     left: layout.screenPadding,
     right: layout.screenPadding,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
     zIndex: 30,
     elevation: 30,
   },
   statusPill: {
-    flex: 1,
     height: 48,
     backgroundColor: colors.surface,
     borderRadius: radius.full,
@@ -663,6 +699,9 @@ const styles = StyleSheet.create({
   statusMuted: { color: colors.muted, marginLeft: 'auto' },
   hiders: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   hidersText: { color: colors.muted },
+  shareDot: { width: 8, height: 8, borderRadius: 4, marginLeft: 2 },
+  shareDotLive: { backgroundColor: colors.green },
+  shareDotOff: { backgroundColor: colors.faint },
   statusStack: {
     position: 'absolute',
     left: layout.screenPadding,
@@ -752,7 +791,7 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(21,23,26,0.32)',
+    backgroundColor: colors.scrim,
   },
   sheet: {
     backgroundColor: colors.surface,

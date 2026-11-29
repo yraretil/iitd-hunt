@@ -8,7 +8,7 @@ import { useMapKind } from '../map/context'
 import { AccuracyCircle, BlobCircle, MapCircle, MapLabel, MapMarker } from '../map/overlays'
 import type { MapViewport } from '../map/projection'
 import type { PlayerView } from '../net/types'
-import { colors } from '../ui/tokens'
+import { colors, withAlpha } from '../ui/tokens'
 import { formatClock } from '../util/format'
 import { useGameClock } from './useGameClock'
 
@@ -99,8 +99,8 @@ export const GameOverlays = React.memo(function GameOverlays({
           <MapCircle
             circle={ghost}
             viewport={viewport}
-            stroke="rgba(21,23,26,0.22)"
-            fill="rgba(21,23,26,0.015)"
+            stroke={withAlpha(colors.ink, 0.22)}
+            fill={withAlpha(colors.ink, 0.015)}
             strokeWidth={1.5}
             zIndex={-1}
           />
@@ -114,8 +114,8 @@ export const GameOverlays = React.memo(function GameOverlays({
             <MapCircle
               circle={ghost}
               viewport={viewport}
-              stroke="rgba(21,23,26,0.22)"
-              fill="rgba(21,23,26,0.015)"
+              stroke={withAlpha(colors.ink, 0.22)}
+              fill={withAlpha(colors.ink, 0.015)}
               strokeWidth={1.5}
             />
           </Animated.View>
@@ -125,8 +125,8 @@ export const GameOverlays = React.memo(function GameOverlays({
         <MapCircle
           circle={view.zone}
           viewport={viewport}
-          stroke="rgba(21,23,26,0.46)"
-          fill="rgba(21,23,26,0.02)"
+          stroke={withAlpha(colors.ink, 0.46)}
+          fill={withAlpha(colors.ink, 0.02)}
           strokeWidth={2}
           zIndex={0}
         />

@@ -9,14 +9,14 @@ import { colors, radius, shadow } from '../ui/tokens'
 function MapArt() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 320 250">
-      <Rect x={4} y={4} width={312} height={242} rx={34} fill="#EFEEE7" />
-      <Path d="M-10 90 C 55 78, 90 110, 155 96 S 260 58, 332 78" stroke={colors.white} strokeWidth={16} fill="none" strokeLinecap="round" />
-      <Path d="M42 -10 C 56 50, 40 94, 70 160 S 100 235, 90 262" stroke={colors.white} strokeWidth={12} fill="none" strokeLinecap="round" />
-      <Path d="M210 -10 C 200 52, 236 90, 220 150 S 200 220, 214 262" stroke={colors.white} strokeWidth={11} fill="none" strokeLinecap="round" />
-      <Ellipse cx={88} cy={188} rx={56} ry={38} fill="#DFEADB" />
-      <Ellipse cx={244} cy={176} rx={40} ry={30} fill="#E4EDE0" />
+      <Rect x={4} y={4} width={312} height={242} rx={34} fill={colors.surfaceAlt} />
+      <Path d="M-10 90 C 55 78, 90 110, 155 96 S 260 58, 332 78" stroke={colors.surface} strokeWidth={16} fill="none" strokeLinecap="round" />
+      <Path d="M42 -10 C 56 50, 40 94, 70 160 S 100 235, 90 262" stroke={colors.surface} strokeWidth={12} fill="none" strokeLinecap="round" />
+      <Path d="M210 -10 C 200 52, 236 90, 220 150 S 200 220, 214 262" stroke={colors.surface} strokeWidth={11} fill="none" strokeLinecap="round" />
+      <Ellipse cx={88} cy={188} rx={56} ry={38} fill={colors.greenSoft} />
+      <Ellipse cx={244} cy={176} rx={40} ry={30} fill={colors.greenSoft} />
       <Circle cx={160} cy={126} r={68} fill="rgba(14,152,170,0.08)" stroke={colors.cyan} strokeWidth={2} strokeDasharray="7 7" />
-      <Circle cx={160} cy={126} r={10} fill={colors.coral} stroke={colors.white} strokeWidth={4} />
+      <Circle cx={160} cy={126} r={10} fill={colors.coral} stroke={colors.surface} strokeWidth={4} />
       <Circle cx={204} cy={90} r={5} fill={colors.ink} opacity={0.25} />
       <Circle cx={112} cy={166} r={7} fill={colors.ink} opacity={0.18} />
     </Svg>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 13,
     borderRadius: radius.full,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     ...shadow.soft,
   },
   pillLeft: { left: 6, bottom: 8 },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     width: 258,
     height: 64,
     borderRadius: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 3,
@@ -232,6 +232,6 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: colors.coral,
     borderWidth: 2,
-    borderColor: colors.white,
+    borderColor: colors.surface,
   },
 })

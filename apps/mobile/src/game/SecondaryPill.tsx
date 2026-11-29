@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics'
 
 import { Icon, IconName } from '../ui/Icon'
 import { AppText } from '../ui/Text'
-import { colors, radius, shadow } from '../ui/tokens'
+import { colors, radius, shadow, withAlpha } from '../ui/tokens'
 
 /**
  * Compact secondary control for the in-game row. `selected` uses the near-black
@@ -25,7 +25,7 @@ export function SecondaryPill({
   disabled?: boolean
   onPress: () => void
 }) {
-  const fg = selected ? colors.white : colors.ink
+  const fg = selected ? colors.onInk : colors.ink
   return (
     <Pressable
       accessibilityRole="button"
@@ -83,6 +83,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countSelected: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  countSelected: { backgroundColor: withAlpha(colors.onInk, 0.18) },
   countText: { fontSize: 12, lineHeight: 16 },
 })

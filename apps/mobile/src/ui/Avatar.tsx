@@ -58,7 +58,7 @@ export function Avatar({
       </View>
       {isHost ? (
         <View style={styles.host}>
-          <Icon name="crown" size={11} color={colors.white} strokeWidth={2.2} />
+          <Icon name="crown" size={11} color={colors.onInk} strokeWidth={2.2} />
         </View>
       ) : null}
     </View>

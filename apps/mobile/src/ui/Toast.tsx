@@ -35,9 +35,9 @@ export function showToast(message: string, tone: ToastTone = 'default') {
 }
 
 const toneStyle: Record<ToastTone, { bg: string; fg: string; icon: IconName }> = {
-  default: { bg: colors.ink, fg: colors.white, icon: 'radio' },
-  success: { bg: colors.ink, fg: colors.white, icon: 'check' },
-  warn: { bg: colors.ink, fg: colors.white, icon: 'alert' },
+  default: { bg: colors.ink, fg: colors.onInk, icon: 'radio' },
+  success: { bg: colors.ink, fg: colors.onInk, icon: 'check' },
+  warn: { bg: colors.ink, fg: colors.onInk, icon: 'alert' },
   error: { bg: colors.danger, fg: colors.white, icon: 'alert' },
 }
 
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
-    color: colors.white,
+    color: colors.onInk,
     fontWeight: '500',
   },
 })

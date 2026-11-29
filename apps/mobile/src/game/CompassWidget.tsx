@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   dial: {
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   caption: {
     color: colors.muted,
     fontWeight: '600',
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: colors.surface,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,

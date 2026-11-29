@@ -24,7 +24,7 @@ import {
 } from '@den/shared'
 import type { IndexedReplayPlayer, ReplayIndex } from '@den/shared'
 
-import { colors } from '../ui/tokens'
+import { colors, withAlpha } from '../ui/tokens'
 import { useMapKind } from '../map/context'
 import { toNative, withOpacity } from '../map/native'
 import { MapCircle } from '../map/overlays'
@@ -63,7 +63,7 @@ export const ReplayStaticLayer = memo(function ReplayStaticLayer({
           <NativeCircle
             center={toNative(playArea.center)}
             radius={playArea.radius}
-            strokeColor="rgba(21,23,26,0.14)"
+            strokeColor={withAlpha(colors.ink, 0.14)}
             strokeWidth={1.5}
             fillColor="transparent"
             zIndex={-1500}
@@ -117,7 +117,7 @@ export const ReplayStaticLayer = memo(function ReplayStaticLayer({
           cx={project(playArea.center, viewport).x}
           cy={project(playArea.center, viewport).y}
           r={playArea.radius / metresPerPixel(playArea.center.lat, viewport.zoom)}
-          stroke="rgba(21,23,26,0.14)"
+          stroke={withAlpha(colors.ink, 0.14)}
           strokeWidth={1.5}
           fill="none"
         />
@@ -272,9 +272,9 @@ export function ReplayDynamicLayer({
     shapes.push({
       key: 'zone',
       circle: zone,
-      stroke: 'rgba(21,23,26,0.55)',
+      stroke: withAlpha(colors.ink, 0.55),
       strokeWidth: 2.5,
-      fill: 'rgba(21,23,26,0.02)',
+      fill: withAlpha(colors.ink, 0.02),
       zIndex: 1,
     })
   }

@@ -153,7 +153,7 @@ const PlayButton = memo(function PlayButton() {
           <View style={styles.pauseBar} />
         </View>
       ) : (
-        <Icon name="play" size={19} color={colors.white} />
+        <Icon name="play" size={19} color={colors.onInk} />
       )}
     </Pressable>
   )
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     height: 16,
     marginLeft: -8,
     borderRadius: 8,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 2.5,
     borderColor: colors.ink,
     ...shadow.soft,
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 15,
     borderRadius: 2,
-    backgroundColor: colors.white,
+    backgroundColor: colors.onInk,
   },
   pressed: {
     opacity: 0.7,
@@ -344,6 +344,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   speedTextSelected: {
-    color: colors.white,
+    color: colors.onInk,
   },
 })

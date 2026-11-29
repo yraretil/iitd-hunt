@@ -28,9 +28,9 @@ function palette(variant: IconButtonVariant) {
     case 'light':
       return { bg: colors.surface, fg: colors.ink, shadowed: true }
     case 'dark':
-      return { bg: colors.ink, fg: colors.white, shadowed: true }
+      return { bg: colors.ink, fg: colors.onInk, shadowed: true }
     case 'ghost':
-      return { bg: 'rgba(255,255,255,0.72)', fg: colors.ink, shadowed: false }
+      return { bg: colors.glass, fg: colors.ink, shadowed: false }
     case 'accentCoral':
       return { bg: colors.coral, fg: colors.white, shadowed: true }
     case 'accentCyan':
@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.coral,
     borderWidth: 1.5,
-    borderColor: colors.white,
+    borderColor: colors.surface,
   },
 })

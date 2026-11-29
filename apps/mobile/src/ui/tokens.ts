@@ -1,10 +1,49 @@
 import { Platform, TextStyle, ViewStyle } from 'react-native'
 
+import { startupTheme } from './theme'
+
 /**
  * DEN design tokens. Light, airy, soft-grey surfaces; near-black ink; one role
  * accent per side. Nothing saturated except the accent and the map markers.
+ *
+ * The palette is frozen at module load from the saved preference (see
+ * `theme.ts`); switching themes reloads the JS bundle so every static
+ * StyleSheet picks up the new values. Keys are identical in both palettes.
  */
-export const colors = {
+export type ColorTokens = {
+  ink: string
+  inkSoft: string
+  muted: string
+  faint: string
+  line: string
+  lineStrong: string
+  surface: string
+  surfaceAlt: string
+  canvas: string
+  mapBase: string
+  mapWash: string
+  coral: string
+  coralDark: string
+  coralSoft: string
+  cyan: string
+  cyanBright: string
+  cyanSoft: string
+  green: string
+  greenSoft: string
+  amber: string
+  amberSoft: string
+  danger: string
+  dangerSoft: string
+  white: string
+  black: string
+  scrim: string
+  /** Foreground for ink-filled surfaces (selected segment, primary pill, toast). */
+  onInk: string
+  /** Translucent floating-control fill. */
+  glass: string
+}
+
+const lightColors: ColorTokens = {
   ink: '#15171A',
   inkSoft: '#2E3238',
   muted: '#6F757E',
@@ -14,6 +53,7 @@ export const colors = {
   surface: '#FFFFFF',
   surfaceAlt: '#F3F2EE',
   canvas: '#F7F6F2',
+  mapBase: '#ECEBE4',
   mapWash: 'rgba(250,249,245,0.42)',
   coral: '#F2654F',
   coralDark: '#D94E38',
@@ -30,7 +70,54 @@ export const colors = {
   white: '#FFFFFF',
   black: '#000000',
   scrim: 'rgba(20,22,20,0.28)',
-} as const
+  onInk: '#FFFFFF',
+  glass: 'rgba(255,255,255,0.72)',
+}
+
+const darkColors: ColorTokens = {
+  ink: '#F2F1EC',
+  inkSoft: '#D6D7D2',
+  muted: '#9CA1A7',
+  faint: '#727880',
+  line: '#2C2F33',
+  lineStrong: '#3C4045',
+  surface: '#1E2023',
+  surfaceAlt: '#26292C',
+  canvas: '#141618',
+  mapBase: '#15181A',
+  mapWash: 'rgba(9,11,13,0.62)',
+  coral: '#FF7A63',
+  coralDark: '#FF8E7A',
+  coralSoft: '#3A2421',
+  cyan: '#3FC3D4',
+  cyanBright: '#5AD6E6',
+  cyanSoft: '#12313A',
+  green: '#7FB287',
+  greenSoft: '#1E2A20',
+  amber: '#E0A44E',
+  amberSoft: '#33291A',
+  danger: '#F06A5C',
+  dangerSoft: '#3A1F1C',
+  white: '#FFFFFF',
+  black: '#000000',
+  scrim: 'rgba(0,0,0,0.55)',
+  onInk: '#15171A',
+  glass: 'rgba(30,32,35,0.78)',
+}
+
+export const colors: ColorTokens =
+  startupTheme === 'dark' ? darkColors : lightColors
+
+/** Fold an alpha into a hex colour (map shapes and SVG have no alpha prop). */
+export function withAlpha(color: string, opacity: number): string {
+  if (opacity >= 1) return color
+  const hex = color.startsWith('#') ? color.slice(1) : ''
+  if (hex.length !== 6) return color
+  const r = Number.parseInt(hex.slice(0, 2), 16)
+  const g = Number.parseInt(hex.slice(2, 4), 16)
+  const b = Number.parseInt(hex.slice(4, 6), 16)
+  return `rgba(${r},${g},${b},${opacity})`
+}
 
 export const radius = {
   sm: 14,

@@ -54,13 +54,17 @@ const toneBg: Record<Tone, string> = {
 function palette(variant: Variant, tone: Tone) {
   switch (variant) {
     case 'primary':
-      return { bg: colors.ink, fg: colors.white, border: 'transparent' }
+      return { bg: colors.ink, fg: colors.onInk, border: 'transparent' }
     case 'secondary':
       return { bg: colors.surface, fg: colors.ink, border: 'transparent' }
     case 'ghost':
       return { bg: 'transparent', fg: colors.ink, border: 'transparent' }
     case 'accent':
-      return { bg: toneBg[tone], fg: colors.white, border: 'transparent' }
+      return {
+        bg: toneBg[tone],
+        fg: tone === 'ink' ? colors.onInk : colors.white,
+        border: 'transparent',
+      }
     case 'danger':
       return { bg: colors.dangerSoft, fg: colors.danger, border: 'transparent' }
   }

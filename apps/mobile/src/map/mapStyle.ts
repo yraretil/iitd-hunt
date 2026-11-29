@@ -37,17 +37,36 @@ export const lightMapStyle: MapStyleElement[] = [
   { featureType: 'water', elementType: 'labels', stylers: [{ visibility: 'off' }] },
 ]
 
-/** Optional night map for future phases. */
+/** Night mirror of the light style: same features hidden, dark greys. */
 export const darkMapStyle: MapStyleElement[] = [
   { elementType: 'geometry', stylers: [{ color: '#1B1E1C' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#8C9188' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#1B1E1C' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.neighborhood', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#A8AFA4' }] },
+  { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.government', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.medical', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.school', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.sports_complex', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.place_of_worship', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.attraction', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.park', stylers: [{ visibility: 'on' }] },
   { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#20261F' }] },
+  { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#1F241F' }] },
+  { featureType: 'landscape.man_made', elementType: 'labels', stylers: [{ visibility: 'off' }] },
   { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2B2F2B' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#23272A' }] },
   { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#2F3430' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#343A34' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#23282A' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17282B' }] },
+  { featureType: 'water', elementType: 'labels', stylers: [{ visibility: 'off' }] },
 ]

@@ -4,7 +4,7 @@ import { Marker as NativeMarker } from 'react-native-maps'
 import type { LatLng } from '@den/shared'
 
 import { AppText } from '../ui/Text'
-import { colors, radius, shadow } from '../ui/tokens'
+import { colors, radius, shadow, withAlpha } from '../ui/tokens'
 import { useMapKind } from '../map/context'
 import { toNative } from '../map/native'
 import { MapViewport, project } from '../map/projection'
@@ -144,8 +144,8 @@ function ReplayHead({
                   width: size,
                   height: size,
                   borderRadius: size / 2,
-                  backgroundColor: head.eliminated ? colors.white : color,
-                  borderColor: head.me ? colors.ink : colors.white,
+                  backgroundColor: head.eliminated ? colors.surface : color,
+                  borderColor: head.me ? colors.ink : colors.surface,
                   borderWidth: head.me ? 2.5 : 2,
                   opacity: head.eliminated ? 0.6 : 1,
                 },
@@ -177,8 +177,8 @@ function ReplayHead({
             width: size,
             height: size,
             borderRadius: size / 2,
-            backgroundColor: head.eliminated ? colors.white : color,
-            borderColor: head.me ? colors.ink : colors.white,
+            backgroundColor: head.eliminated ? colors.surface : color,
+            borderColor: head.me ? colors.ink : colors.surface,
             borderWidth: head.me ? 2.5 : 2,
             opacity: head.eliminated ? 0.6 : 1,
           },
@@ -248,13 +248,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(21,23,26,0.10)',
+    borderColor: withAlpha(colors.ink, 0.10),
   },
   labelPillMe: {
-    backgroundColor: colors.white,
-    borderColor: 'rgba(21,23,26,0.28)',
+    backgroundColor: colors.surface,
+    borderColor: withAlpha(colors.ink, 0.28),
   },
   labelText: {
     fontSize: 12,

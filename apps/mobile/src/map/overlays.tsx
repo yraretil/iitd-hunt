@@ -368,7 +368,7 @@ export function MapLabel({
   viewport,
   text,
   tone = colors.ink,
-  background = colors.white,
+  background = colors.surface,
   offsetY = -10,
   maxWidth = 196,
 }: {
@@ -445,7 +445,7 @@ function NativeMapMarker({
           point={point}
           text={label}
           tone={labelColor}
-          background={colors.white}
+          background={colors.surface}
           offsetY={-(size / 2 + 44)}
           maxWidth={160}
         />
@@ -465,8 +465,8 @@ function NativeMapMarker({
                 width: size,
                 height: size,
                 borderRadius: size / 2,
-                backgroundColor: isMe ? colors.white : color,
-                borderColor: isMe ? colors.ink : colors.white,
+                backgroundColor: isMe ? colors.surface : color,
+                borderColor: isMe ? colors.ink : colors.surface,
                 borderWidth: isMe ? 3 : 2.5,
               },
               shadow.soft,
@@ -550,8 +550,8 @@ export function MapMarker({
               width: size,
               height: size,
               borderRadius: size / 2,
-              backgroundColor: isMe ? colors.white : color,
-              borderColor: isMe ? colors.ink : colors.white,
+              backgroundColor: isMe ? colors.surface : color,
+              borderColor: isMe ? colors.ink : colors.surface,
               borderWidth: isMe ? 3 : 2.5,
             },
             shadow.soft,
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: radii.full,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     maxWidth: 150,
     ...shadow.soft,
   },
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -863,7 +863,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -885,7 +885,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -920,7 +920,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   radiusLabelText: {
-    color: colors.white,
+    color: colors.onInk,
     fontSize: 13,
   },
   mapLabel: {

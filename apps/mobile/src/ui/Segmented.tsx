@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
               <Icon
                 name={option.icon}
                 size={16}
-                color={selected ? colors.white : colors.muted}
+                color={selected ? colors.onInk : colors.muted}
               />
             ) : null}
             <AppText
@@ -73,7 +73,7 @@ type PillTabsProps<T extends string> = {
   style?: StyleProp<ViewStyle>
 }
 
-/** Scrollable preset chips; selected chip goes near-black like the references. */
+/** Scrollable preset chips; the selected chip uses the ink surface. */
 export function PillTabs<T extends string>({ options, value, onChange, style }: PillTabsProps<T>) {
   const handle = useCallback(
     (next: T) => {
@@ -101,7 +101,7 @@ export function PillTabs<T extends string>({ options, value, onChange, style }: 
             style={[styles.tab, selected ? styles.tabSelected : shadow.soft]}
           >
             {option.icon ? (
-              <Icon name={option.icon} size={16} color={selected ? colors.white : colors.ink} />
+              <Icon name={option.icon} size={16} color={selected ? colors.onInk : colors.ink} />
             ) : null}
             <AppText
               variant="small"
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   segmentLabelSelected: {
-    color: colors.white,
+    color: colors.onInk,
   },
   tabs: {
     flexDirection: 'row',
@@ -172,6 +172,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tabLabelSelected: {
-    color: colors.white,
+    color: colors.onInk,
   },
 })
