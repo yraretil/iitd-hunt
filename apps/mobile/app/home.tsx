@@ -8,7 +8,11 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
-import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet'
+import BottomSheet, {
+  BottomSheetFooter,
+  BottomSheetScrollView,
+  type BottomSheetFooterProps,
+} from '@gorhom/bottom-sheet'
 import type { LobbySummary } from '@den/shared'
 
 import { DEV_TOOLING } from '../src/constants/env'
@@ -65,11 +69,12 @@ export default function HomeScreen() {
 
   const snapPoints = useMemo(
     () => [
-      Math.round(height * 0.32) + insets.bottom,
+      Math.round(height * 0.39) + insets.bottom,
       Math.round(height * 0.6) + insets.bottom,
-      Math.round(height * 0.92) + insets.bottom,
+      // Fully open stops just under the search pill (top inset + 8 + 56 + 24 gap).
+      Math.round(height - insets.top - 88) + insets.bottom,
     ],
-    [height, insets.bottom],
+    [height, insets.bottom, insets.top],
   )
   const collapsedSnap = snapPoints[0] ?? Math.round(height * 0.3)
 
@@ -102,6 +107,32 @@ export default function HomeScreen() {
   const openJoin = useCallback(() => {
     router.push('/join')
   }, [])
+
+  const renderFooter = useCallback(
+    (props: BottomSheetFooterProps) => (
+      <BottomSheetFooter {...props}>
+        <View style={[styles.actions, { paddingBottom: insets.bottom + space.sm }]}>
+          <Pill
+            label="Join code"
+            icon="key"
+            variant="secondary"
+            size="lg"
+            style={styles.actionSecondary}
+            onPress={openJoin}
+          />
+          <Pill
+            label="Create game"
+            icon="plus"
+            variant="primary"
+            size="lg"
+            style={styles.actionPrimary}
+            onPress={goCreate}
+          />
+        </View>
+      </BottomSheetFooter>
+    ),
+    [goCreate, insets.bottom, openJoin],
+  )
 
   const joinFromList = useCallback(
     (lobby: LobbySummary) => {
@@ -216,8 +247,11 @@ export default function HomeScreen() {
       {DEV_TOOLING ? <DevGpsBanner top={insets.top + 78} /> : null}
 
       <View
-        pointerEvents="box-none"
-        style={[styles.mapControls, { bottom: collapsedSnap + 82 }]}
+        pointerEvents={sheetIndex === 0 ? 'box-none' : 'none'}
+        style={[
+          styles.mapControls,
+          { bottom: collapsedSnap + 12, opacity: sheetIndex === 0 ? 1 : 0 },
+        ]}
       >
         <IconButton
           icon="locate"
@@ -225,28 +259,6 @@ export default function HomeScreen() {
           variant="dark"
           onPress={() => void onLocate()}
           badge={!effectiveFix}
-        />
-      </View>
-
-      <View
-        pointerEvents="box-none"
-        style={[styles.actions, { bottom: collapsedSnap + 12 }]}
-      >
-        <Pill
-          label="Join code"
-          icon="key"
-          variant="secondary"
-          size="lg"
-          style={styles.actionSecondary}
-          onPress={openJoin}
-        />
-        <Pill
-          label="Create game"
-          icon="plus"
-          variant="primary"
-          size="lg"
-          style={styles.actionPrimary}
-          onPress={goCreate}
         />
       </View>
 
@@ -260,11 +272,12 @@ export default function HomeScreen() {
         enablePanDownToClose={false}
         enableDynamicSizing={false}
         animateOnMount
+        footerComponent={renderFooter}
       >
         <BottomSheetScrollView
           contentContainerStyle={[
             styles.sheetContent,
-            { paddingBottom: Math.max(insets.bottom, 24) + space.xl },
+            { paddingBottom: FOOTER_HEIGHT + insets.bottom + space.lg },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -372,16 +385,9 @@ export default function HomeScreen() {
                     No public games nearby
                   </AppText>
                   <AppText variant="small" numberOfLines={1}>
-                    Start one and share the code
+                    Create one below and share the code
                   </AppText>
                 </View>
-                <Pill
-                  label="Create"
-                  icon="plus"
-                  size="sm"
-                  variant="secondary"
-                  onPress={goCreate}
-                />
               </View>
             ) : (
               <View style={styles.empty}>
@@ -392,15 +398,8 @@ export default function HomeScreen() {
                   No public games nearby
                 </AppText>
                 <AppText variant="small" align="center" style={styles.emptyBody}>
-                  Start one and share the 6-character code. Friends can join from anywhere.
+                  Create one below and share the 6-character code. Friends can join from anywhere.
                 </AppText>
-                <Pill
-                  label="Create a game"
-                  icon="plus"
-                  size="sm"
-                  variant="secondary"
-                  onPress={goCreate}
-                />
               </View>
             )
           ) : null}
@@ -470,6 +469,9 @@ function statusIsLive(status: string): boolean {
   return status === 'open' || status === 'connecting' || status === 'reconnecting'
 }
 
+/** Pill row (lg pill + top padding) pinned to the bottom of the lobby sheet. */
+const FOOTER_HEIGHT = 72
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   topArea: {
@@ -509,13 +511,11 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
   actions: {
-    position: 'absolute',
-    left: layout.screenPadding,
-    right: layout.screenPadding,
     flexDirection: 'row',
     gap: 10,
-    zIndex: 30,
-    elevation: 30,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: space.sm,
+    backgroundColor: colors.surface,
   },
   actionSecondary: { flex: 1 },
   actionPrimary: { flex: 1.2 },
