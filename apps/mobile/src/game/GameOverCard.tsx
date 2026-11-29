@@ -21,6 +21,11 @@ function resultCopy(view: PlayerView, winner: GameWinner): { title: string; deta
     if (me.role === 'hider') return { title: 'Denners win', detail: 'Every hider was caught' }
     return { title: 'Denners win', detail: 'Every hider was caught' }
   }
+  // Leavers are removed from the roster, so no denner left means they quit.
+  const dennersQuit = !view.players.some((p) => p.role === 'denner' && p.status !== 'eliminated')
+  if (dennersQuit) {
+    return { title: 'Hiders win', detail: 'Denners lost · every denner left the game' }
+  }
   if (me.role === 'hider') {
     if (me.status === 'eliminated') return { title: 'Hiders win', detail: 'You were caught, but the hiders survived' }
     return { title: 'Hiders win', detail: 'You made it to the end' }
