@@ -387,9 +387,9 @@ function requestPath(req: IncomingMessage): string {
 /**
  * Client address used for rate limiting. Forwarded headers are trusted only
  * when `TRUST_PROXY` is set, because a client can otherwise choose another
- * player's IP and exhaust their join bucket (L2). Fly sets `Fly-Client-IP`;
- * generic reverse proxies commonly overwrite the first `X-Forwarded-For`
- * entry, so that is the fallback.
+ * player's IP and exhaust their join bucket (L2). Fly sets `Fly-Client-IP`.
+ * Otherwise the rightmost `X-Forwarded-For` entry is the one our proxy
+ * (ngrok, nginx) appended; entries left of it are client-controlled.
  */
 function clientIp(req: IncomingMessage, trustProxy: boolean): string {
   if (trustProxy) {
@@ -397,8 +397,8 @@ function clientIp(req: IncomingMessage, trustProxy: boolean): string {
     if (typeof fly === 'string' && fly.trim() !== '') return fly.trim()
     const forwarded = req.headers['x-forwarded-for']
     if (typeof forwarded === 'string') {
-      const first = forwarded.split(',')[0]?.trim()
-      if (first) return first
+      const last = forwarded.split(',').at(-1)?.trim()
+      if (last) return last
     }
   }
   return req.socket.remoteAddress ?? 'unknown'

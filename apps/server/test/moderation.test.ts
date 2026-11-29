@@ -76,6 +76,37 @@ describe('M1: join errors and rate limits', () => {
       await app.close()
     }
   })
+
+  it('behind a trusted proxy keys on the entry the proxy appended, not a client prefix', async () => {
+    const app = await startTestServer({
+      ...HIGH_LIMITS,
+      joinAttemptsPerMinute: 1,
+      trustProxy: true,
+    })
+    try {
+      // Same real client (rightmost hop, as ngrok/nginx append it) with a
+      // different client-chosen prefix each time must share one bucket.
+      const first = await TestClient.connect(app, {
+        'x-forwarded-for': '198.51.100.1, 203.0.113.10',
+      })
+      await first.hello(deviceId(), 'Proxy One')
+      first.send({ t: 'join_lobby', code: 'AAAAAA' })
+      await first.waitForError('join_unavailable')
+
+      const second = await TestClient.connect(app, {
+        'x-forwarded-for': '198.51.100.2, 203.0.113.10',
+      })
+      await second.hello(deviceId(), 'Proxy Two')
+      second.send({ t: 'join_lobby', code: 'AAAAAA' })
+      const limited = await second.waitForError('rate_limited')
+      expect(limited.code).toBe('rate_limited')
+
+      first.close()
+      second.close()
+    } finally {
+      await app.close()
+    }
+  })
 })
 
 describe('M5: retention deletes location metadata with the replay', () => {

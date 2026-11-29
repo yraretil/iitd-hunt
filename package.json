@@ -2,11 +2,15 @@
   "name": "den",
   "private": true,
   "packageManager": "pnpm@12.21.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "sim": "pnpm --filter @den/sim start"
+    "sim": "pnpm --filter @den/sim start",
+    "serve": "bash scripts/serve.sh",
+    "apk": "bash scripts/build-apk.sh"
   },
   "devDependencies": {
     "typescript": "~5.9.3"

@@ -203,6 +203,38 @@ Per package: `pnpm --filter @den/shared test`,
 `pnpm --filter @den/mobile typecheck`. The simulator's integration test boots a
 real server in-process with a compressed clock.
 
+## Host from your laptop
+
+Free and fast for local play: the server runs on your machine and an ngrok
+static domain gives it a permanent `wss://` address that phones reach from any
+network.
+
+One-time setup:
+
+1. Install Docker and [ngrok](https://ngrok.com/download), then
+   `ngrok config add-authtoken <token>`.
+2. Claim the free static domain in the ngrok dashboard (Domains) and set
+   `DEN_PUBLIC_DOMAIN` in `.env`.
+3. Build the APK once and share `dist/den.apk`:
+
+   ```sh
+   pnpm apk
+   ```
+
+Before playing:
+
+```sh
+pnpm serve
+```
+
+This starts Postgres in Docker (data kept in the `den_pgdata` volume), the
+server in production mode, and the tunnel. `TOKEN_SECRET` and
+`POSTGRES_PASSWORD` are generated into `.env` on first run. Ctrl-C stops
+everything. Keep the laptop awake and online during a game.
+
+The APK is signed with the template debug key, which is fine for sideloading
+to friends. Use a private upload key before publishing to the Play Store.
+
 ## Deploy
 
 `fly.toml` deploys the server image to Fly.io as `den-server` in `bom`, with a
