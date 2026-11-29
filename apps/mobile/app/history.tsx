@@ -12,7 +12,7 @@ import { router } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import type { MyGameSummary } from '@den/shared'
 
-import { acquireReplayClient, useReplayClient } from '../src/replay/client'
+import { useNetStore } from '../src/net/store'
 import { formatGameDate, modeName, resultLabel, winnerLabel } from '../src/replay/format'
 import { Icon } from '../src/ui/Icon'
 import { IconButton } from '../src/ui/IconButton'
@@ -23,19 +23,24 @@ import { colors, layout, radius, shadow, space } from '../src/ui/tokens'
 /** Finished games for this device's player. Tap a row to open its replay. */
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets()
-  const myGames = useReplayClient((s) => s.myGames)
-  const loading = useReplayClient((s) => s.gamesLoading)
-  const error = useReplayClient((s) => s.gamesError)
-  const status = useReplayClient((s) => s.status)
-  const listGames = useReplayClient((s) => s.listGames)
+  const myGames = useNetStore((s) => s.myGames)
+  const loading = useNetStore((s) => s.gamesLoading)
+  const error = useNetStore((s) => s.gamesError)
+  const status = useNetStore((s) => s.status)
+  const listGames = useNetStore((s) => s.listMyGames)
+  const phase = useNetStore((s) => s.view?.phase)
 
   useEffect(() => {
     // A code-entry keyboard can still be open if the player deep-linked here.
     Keyboard.dismiss()
-    const release = acquireReplayClient()
     listGames()
-    return release
   }, [listGames])
+
+  useEffect(() => {
+    // Deep links must not drop a player out of a live game; the profile entry
+    // is hidden during headstart/hunt for the same reason.
+    if (phase === 'headstart' || phase === 'hunt') router.replace('/game')
+  }, [phase])
 
   const openReplay = useCallback((item: MyGameSummary) => {
     router.push(`/replay/${item.gameId}`)

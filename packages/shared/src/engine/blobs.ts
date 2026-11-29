@@ -1,8 +1,9 @@
 import { initDrift, staticBlobCenter, stepDrift } from '../fuzz'
 import { offsetM } from '../geo'
 import type { LatLng, Circle } from '../geo'
+import { logEvent } from './notices'
 import { isProtected, opaqueId, playersInOrder } from './state'
-import type { GameState, PlayerState } from './types'
+import type { GameState, Output, PlayerState } from './types'
 import { MANHUNT_OFFSET_FACTOR } from './types'
 
 /** Creates the fuzzed blob for a new hide circle. Consumes RNG once per lock. */
@@ -64,8 +65,15 @@ function manhuntCircle(st: GameState, p: PlayerState, now: number): Circle | nul
  * are stored; `project` never recomputes them from a real position. Hider
  * identity is kept only as an internal field and stripped by projection.
  */
-export function publishBlobs(st: GameState, now: number): void {
+export function publishBlobs(st: GameState, now: number, out?: Output): void {
   const next = new Map<string, { id: string; circle: Circle; hiderId: string }>()
+  const manhuntSnapshots: Array<{
+    id: string
+    hiderId: string
+    lat: number
+    lng: number
+    radius: number
+  }> = []
 
   for (const p of playersInOrder(st)) {
     if (p.role !== 'hider' || p.status === 'eliminated') continue
@@ -86,6 +94,13 @@ export function publishBlobs(st: GameState, now: number): void {
       const blobId = p.blobId
       if (circle !== null && visible && blobId !== null) {
         next.set(blobId, { id: blobId, circle, hiderId: p.id })
+        manhuntSnapshots.push({
+          id: blobId,
+          hiderId: p.id,
+          lat: circle.center.lat,
+          lng: circle.center.lng,
+          radius: circle.radius,
+        })
       }
     }
   }
@@ -104,6 +119,13 @@ export function publishBlobs(st: GameState, now: number): void {
   }
 
   st.publishedBlobs = next
+
+  // H&S blobs are static and already live in the lock event's `blobCenter`.
+  // Manhunt needs cadence snapshots: recomputing them at replay time would
+  // diverge from the drift RNG and show denners a blob they never saw.
+  if (out !== undefined && st.mode === 'manhunt') {
+    logEvent(out, now, 'blob_update', undefined, { blobs: manhuntSnapshots })
+  }
 }
 
 /** Publishes a revealed hider's blob immediately, even in hot/cold mode. */

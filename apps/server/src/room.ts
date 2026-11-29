@@ -105,6 +105,7 @@ export class Room {
   private readonly conns = new Map<PlayerId, Connection>()
   private readonly lastViews = new Map<PlayerId, PlayerView>()
   private recorder: ReplayRecorder | null = null
+  private projectionTotal = 0
   private tickTimer: NodeJS.Timeout | null = null
   private ticking = false
   private finished = false
@@ -155,6 +156,11 @@ export class Room {
 
   connectionFor(playerId: PlayerId): Connection | null {
     return this.conns.get(playerId) ?? null
+  }
+
+  /** Total `project()` calls, exposed so the perf test can bound broadcasts. */
+  get projectionCount(): number {
+    return this.projectionTotal
   }
 
   // --------------------------------------------------------------- membership
@@ -500,7 +506,7 @@ export class Room {
     }
     if (out.rejected) return { ok: false, code: 'start_failed', message: out.rejected.reason }
 
-    const startedPhase = this.phaseFromEngine(undefined)
+    const startedPhase = this.phaseFromEngine()
     this.phase = startedPhase
     if (startedPhase === 'lobby') {
       return { ok: false, code: 'start_failed', message: 'the game did not start' }
@@ -592,8 +598,22 @@ export class Room {
     if (this.phase === 'ended') return
     const now = this.now
     if (this.recorder) this.recorder.addFix(playerId, fix, now)
-    this.applyOutput(step(this.st, { type: 'location', playerId, fix }, now))
-    this.afterMutation()
+    const out = step(this.st, { type: 'location', playerId, fix }, now)
+    this.applyOutput(out)
+    // A plain fix only moves the sender's dot. Denner views are rebuilt once on
+    // the next tick; anything with a visible consequence (lock, flag,
+    // elimination, notice) still goes out at once.
+    const immediate =
+      out.notices.length > 0 ||
+      out.log.some(
+        (event) =>
+          event.type === 'lock' ||
+          event.type === 'flag' ||
+          event.type === 'flag_clear' ||
+          event.type === 'eliminate',
+      )
+    this.afterMutation(immediate)
+    if (!immediate && out.log.length > 0) this.sendProjectedView(playerId)
   }
 
   handleLocationLost(playerId: PlayerId, reason: 'permission' | 'services_off'): void {
@@ -664,31 +684,23 @@ export class Room {
   }
 
   /** Recomputes phase, emits changes and finishes the game when it ends. */
-  private afterMutation(): void {
+  private afterMutation(broadcast = true): void {
     const previous = this.phase
-    const next = this.phaseFromEngine(previous)
+    const next = this.phaseFromEngine()
     this.phase = next
     if (next !== previous) {
       log.debug('phase changed', { roomId: this.id, phase: next })
     }
-    this.broadcast()
+    if (broadcast) this.broadcast()
     if (next === 'ended' && previous !== 'ended') {
       this.finish()
     }
   }
 
-  private phaseFromEngine(fallback: EnginePhase | undefined): EnginePhase {
-    const viewer = this.hostId
-    const candidates = [viewer, ...this.members.keys()]
-    for (const candidate of candidates) {
-      if (!this.members.has(candidate)) continue
-      try {
-        return project(this.st, candidate, this.now).phase as EnginePhase
-      } catch {
-        continue
-      }
-    }
-    return fallback ?? this.phase
+  private phaseFromEngine(): EnginePhase {
+    // The engine owns the phase; projecting it would cost one full view per
+    // location message for a value that is available directly.
+    return this.st.phase
   }
 
   private roleOf(playerId: PlayerId): Role | null {
@@ -748,6 +760,7 @@ export class Room {
     if (!conn) return
     let view: PlayerView
     try {
+      this.projectionTotal += 1
       view = project(this.st, playerId, this.now)
     } catch (err) {
       log.warn('projection failed', {
@@ -772,6 +785,7 @@ export class Room {
     const conn = this.conns.get(playerId)
     if (!conn) return
     try {
+      this.projectionTotal += 1
       const view = project(this.st, playerId, this.now)
       this.lastViews.set(playerId, view)
       send(conn, { t: 'view', full: view })

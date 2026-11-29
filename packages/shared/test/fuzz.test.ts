@@ -99,8 +99,10 @@ describe('stepDrift', () => {
 
   it('resists time-averaging: the 10-minute mean offset is usually far from zero', () => {
     // A fuzz re-randomised on every update would average out: for a uniform disc
-    // of radius 45 sampled 120 times, E|mean| is about 2.6 m. Persistent drift
-    // must sit well above that, so the threshold is 8 m (>3x the independent case).
+    // of radius 45 sampled 120 times, E|mean| is about 2.6 m. With the tuned drift
+    // (tau 300 s, sigma 0.04 m/s, starts at >= 40 % of the cap) the measured
+    // numbers over 300 seeds are: mean > 8 m for 97.7 %, median 33.6 m, average
+    // 31.6 m, and only 3.0 % of 10-minute means within 10 m (2000 seeds: 1.7 %).
     const means: number[] = []
     for (let seed = 1; seed <= 300; seed++) {
       const rng = createRng(seed)
@@ -119,10 +121,12 @@ describe('stepDrift', () => {
     const sorted = [...means].sort((a, b) => a - b)
     const median = sorted[Math.floor(sorted.length / 2)] ?? 0
     const average = means.reduce((a, b) => a + b, 0) / means.length
+    const within10 = means.filter((mean) => mean < 10).length / means.length
 
-    expect(aboveThreshold).toBeGreaterThanOrEqual(0.9)
-    expect(median).toBeGreaterThan(15)
-    expect(average).toBeGreaterThan(15)
+    expect(aboveThreshold).toBeGreaterThanOrEqual(0.95)
+    expect(median).toBeGreaterThan(25)
+    expect(average).toBeGreaterThan(25)
+    expect(within10).toBeLessThanOrEqual(0.05)
   })
 
   it('does not re-randomise: consecutive samples stay within one step', () => {

@@ -335,11 +335,11 @@ describe('leak invariant', () => {
     // centres must not recover the real point.
     //
     // Threshold rationale (documented in .dev/notes/engine-tests.md): with the
-    // OU parameters in fuzz.ts (tau 120 s, sigma 0.26 m/s, max 45 m) a 10-minute
-    // time-mean is within 10 m of the truth for ~8% of seeds in an independent
-    // probe, not <= 5%. A zero-mean / per-update re-randomised implementation is
-    // within 10 m for essentially every seed (mean of 120 uniform draws has
-    // sd ~3 m), so <= 20% of seeds plus a median > 12 m cleanly separates the two.
+    // retuned OU drift (tau 300 s, sigma 0.04 m/s) and an initial offset of at
+    // least 40 % of the 45 m cap, a 10-minute time-mean is within 10 m for
+    // ~2.5 % of 200 seeds (>3x margin under the 5 % DESIGN bound) and 0-2 of
+    // each 60-seed block; the median is ~33 m. A zero-mean / per-update
+    // re-randomised implementation is within 10 m for essentially every seed.
     const N = 60
     let within10 = 0
     const magnitudes: number[] = []
@@ -376,7 +376,7 @@ describe('leak invariant', () => {
 
     magnitudes.sort((a, b) => a - b)
     const median = magnitudes[Math.floor(magnitudes.length / 2)] as number
-    expect(median).toBeGreaterThan(12)
-    expect(within10).toBeLessThanOrEqual(Math.floor(N * 0.2))
+    expect(median).toBeGreaterThan(20)
+    expect(within10).toBeLessThanOrEqual(Math.floor(N * 0.05))
   }, 180_000)
 })

@@ -179,6 +179,8 @@ const SpeedRow = memo(function SpeedRow() {
           >
             <AppText
               variant="monoSmall"
+              numberOfLines={1}
+              allowFontScaling={false}
               style={[styles.speedText, selected && styles.speedTextSelected]}
             >
               {value}×
@@ -291,12 +293,12 @@ const styles = StyleSheet.create({
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    gap: 8,
   },
   playButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
@@ -307,7 +309,7 @@ const styles = StyleSheet.create({
   },
   pauseBar: {
     width: 4,
-    height: 16,
+    height: 15,
     borderRadius: 2,
     backgroundColor: colors.white,
   },
@@ -316,13 +318,16 @@ const styles = StyleSheet.create({
   },
   speeds: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 3,
+    gap: 2,
   },
   speed: {
-    flex: 1,
-    height: 30,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    height: 28,
     borderRadius: radius.full,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
@@ -333,8 +338,10 @@ const styles = StyleSheet.create({
   },
   speedText: {
     color: colors.muted,
-    fontSize: 12,
-    letterSpacing: 0.1,
+    fontSize: 11.5,
+    lineHeight: 14,
+    letterSpacing: 0,
+    textAlign: 'center',
   },
   speedTextSelected: {
     color: colors.white,

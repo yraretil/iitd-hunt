@@ -7,12 +7,12 @@ import { activeBlackoutAt, createReplayIndex } from '@den/shared'
 
 import { MapBase } from '../map/MapBase'
 import { zoomForRadius } from '../map/projection'
+import { useNetStore } from '../net/store'
 import { IconButton } from '../ui/IconButton'
 import { Pill } from '../ui/Pill'
 import type { SheetModalHandle } from '../ui/Sheet'
 import { AppText } from '../ui/Text'
 import { colors, radius, shadow, space } from '../ui/tokens'
-import { useReplayClient } from './client'
 import { ReplayEventSheet } from './EventSheet'
 import { clamp, formatGameDateShort, modeName, winnerLabel } from './format'
 import { ReplayDynamicLayer, ReplayStaticLayer } from './layers'
@@ -30,7 +30,7 @@ export function ReplayViewer({ doc }: { doc: ReplayDoc }) {
   const { height } = useWindowDimensions()
   const index = useMemo(() => createReplayIndex(doc), [doc])
   const [store] = useState(() => createPlaybackStore(index.start, index.end))
-  const meId = useReplayClient((s) => s.playerId)
+  const meId = useNetStore((s) => s.playerId)
   const eventSheetRef = useRef<SheetModalHandle>(null)
 
   const anchor = useMemo<LatLng>(() => {
@@ -120,16 +120,6 @@ export function ReplayViewer({ doc }: { doc: ReplayDoc }) {
         <ReplayBlackoutBanner index={index} top={insets.top + 74} />
 
         <View pointerEvents="box-none" style={[styles.mapControls, { bottom: insets.bottom + 208 }]}>
-          <IconButton
-            icon="plus"
-            accessibilityLabel="Zoom in"
-            onPress={() => setZoom((value) => Math.min(18, value + 1))}
-          />
-          <IconButton
-            icon="minus"
-            accessibilityLabel="Zoom out"
-            onPress={() => setZoom((value) => Math.max(11, value - 1))}
-          />
           <IconButton icon="locate" accessibilityLabel="Fit play area" variant="dark" onPress={fit} />
         </View>
 

@@ -77,6 +77,56 @@ describe('hide & seek: locking and blobs', () => {
     expect(lock.radius).toBe(h.settings.hideRadius)
   })
 
+  it('clamps an auto-lock outside the zone to the nearest point whose hide circle fits', () => {
+    // bugs.md: auto-lock used to accept a spot outside the play area. SPEC 1:
+    // the whole hide circle must stay inside the zone.
+    const h = hs({ headstartSec: 5 })
+    const hider = h.hider()
+    h.moveTo(hider, 900, 0) // 300 m beyond the 600 m play area
+
+    h.advance(7)
+
+    const lock = lockOf(h, hider)
+    expect(h.phase()).toBe('hunt')
+    expect(
+      circleContainsCircle(
+        { center: h.settings.playArea!.center, radius: h.settings.playArea!.radius },
+        { center: lock.center, radius: lock.radius },
+      ),
+    ).toBe(true)
+    // Nearest valid centre is exactly zone radius - hide radius from the centre.
+    expect(distanceM(lock.center, h.settings.playArea!.center)).toBeCloseTo(
+      h.settings.playArea!.radius - lock.radius,
+      0,
+    )
+    expect(distanceM(lock.center, h.truePos.get(hider) as LatLng)).toBeGreaterThan(250)
+    // The published blob still contains the (clamped) hide circle.
+    const denner = h.denner()
+    const blob = must(blobOf(h, denner, lock.blobId))
+    expect(circleContainsCircle(blob.circle, { center: lock.center, radius: lock.radius })).toBe(
+      true,
+    )
+  })
+
+  it('clamps an auto-lock that is inside the zone but too close to its edge', () => {
+    const h = hs({ headstartSec: 5 })
+    const hider = h.hider()
+    h.moveTo(hider, 580, 0) // 580 + 30 > 600
+    const position = h.truePos.get(hider) as LatLng
+
+    h.advance(7)
+
+    const lock = lockOf(h, hider)
+    expect(distanceM(lock.center, position)).toBeGreaterThan(0)
+    expect(
+      circleContainsCircle(
+        { center: h.settings.playArea!.center, radius: h.settings.playArea!.radius },
+        { center: lock.center, radius: lock.radius },
+      ),
+    ).toBe(true)
+    expect(distanceM(lock.center, h.settings.playArea!.center)).toBeCloseTo(570, 0)
+  })
+
   it('publishes a blob per locked hider, radius blobRadius, containing the hide circle (20 seeds)', () => {
     // SPEC 2.1.4: blob centre = lock + offset with |offset| <= B - r; DESIGN fuzz.staticBlobCenter.
     for (let seed = 1; seed <= 20; seed++) {

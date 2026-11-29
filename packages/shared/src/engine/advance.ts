@@ -21,7 +21,7 @@ function gameEnded(st: GameState): boolean {
 function publishDue(st: GameState, time: number, out: Output): void {
   if (st.phase !== 'hunt' || st.blackout !== null) return
   if (st.nextBlobPublishAt === null || time >= st.nextBlobPublishAt) {
-    publishBlobs(st, time)
+    publishBlobs(st, time, out)
     st.nextBlobPublishAt = time + st.settings.blobUpdateSec * 1000
   }
   if (st.nextCompassPublishAt === null || time >= st.nextCompassPublishAt) {

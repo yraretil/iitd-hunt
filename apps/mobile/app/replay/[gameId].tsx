@@ -3,7 +3,7 @@ import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
 
-import { acquireReplayClient, useReplayClient } from '../../src/replay/client'
+import { useNetStore } from '../../src/net/store'
 import { ReplayViewer } from '../../src/replay/Viewer'
 import { Icon } from '../../src/ui/Icon'
 import { IconButton } from '../../src/ui/IconButton'
@@ -11,24 +11,23 @@ import { Pill } from '../../src/ui/Pill'
 import { AppText } from '../../src/ui/Text'
 import { colors, radius, shadow, space } from '../../src/ui/tokens'
 
-/** Route wrapper: acquires the replay socket, fetches one game, shows viewer. */
+/** Route wrapper: loads one replay over the shared socket, then shows the viewer. */
 export default function ReplayScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{ gameId?: string | string[] }>()
   const gameId = Array.isArray(params.gameId) ? params.gameId[0] : params.gameId
-  const replay = useReplayClient((s) => s.replay)
-  const loading = useReplayClient((s) => s.replayLoading)
-  const error = useReplayClient((s) => s.replayError)
-  const status = useReplayClient((s) => s.status)
-  const loadReplay = useReplayClient((s) => s.loadReplay)
-  const retry = useReplayClient((s) => s.retry)
+  const replay = useNetStore((s) => s.replay)
+  const loading = useNetStore((s) => s.replayLoading)
+  const error = useNetStore((s) => s.replayError)
+  const status = useNetStore((s) => s.status)
+  const loadReplay = useNetStore((s) => s.loadReplay)
+  const clearReplay = useNetStore((s) => s.clearReplay)
 
   useEffect(() => {
     Keyboard.dismiss()
-    const release = acquireReplayClient()
     if (gameId) loadReplay(gameId)
-    return release
-  }, [gameId, loadReplay])
+    return clearReplay
+  }, [clearReplay, gameId, loadReplay])
 
   const back = () => {
     if (router.canGoBack()) router.back()
@@ -66,7 +65,14 @@ export default function ReplayScreen() {
                 : 'Fetching the full paths, events and zone history.'}
           </AppText>
           {error ? (
-            <Pill label="Try again" size="sm" variant="primary" onPress={retry} />
+            <Pill
+              label="Try again"
+              size="sm"
+              variant="primary"
+              onPress={() => {
+                if (gameId) loadReplay(gameId)
+              }}
+            />
           ) : (
             <ActivityIndicator color={colors.ink} style={styles.spinner} />
           )}

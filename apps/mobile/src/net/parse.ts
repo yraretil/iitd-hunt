@@ -1,4 +1,4 @@
-import type { LobbySummary, LobbyView, ServerMessage } from '@den/shared'
+import type { LobbySummary, LobbyView, MyGameSummary, ServerMessage } from '@den/shared'
 
 import type { Notice, PlayerView } from './types'
 
@@ -93,6 +93,17 @@ function isLobbySummary(value: unknown): value is LobbySummary {
   )
 }
 
+function isGameSummary(value: unknown): value is MyGameSummary {
+  return (
+    isRecord(value) &&
+    isString(value.gameId) &&
+    (value.mode === 'hide_seek' || value.mode === 'manhunt') &&
+    isFiniteNumber(value.endedAt) &&
+    isString(value.myResult) &&
+    Array.isArray(value.players)
+  )
+}
+
 /**
  * Server messages are typed in `@den/shared` but not schematised. Validate the
  * shape here before it reaches the store: a malformed frame is dropped, never
@@ -119,6 +130,12 @@ export function parseServerMessage(
     case 'lobbies':
       if (!Array.isArray(value.items)) return null
       return { t: 'lobbies', items: value.items.filter(isLobbySummary) }
+    case 'my_games':
+      if (!Array.isArray(value.items)) return null
+      return { t: 'my_games', items: value.items.filter(isGameSummary) }
+    case 'replay':
+      if (!isString(value.gameId) || !isRecord(value.replay)) return null
+      return { t: 'replay', gameId: value.gameId, replay: value.replay }
     case 'view':
       if (!isPlayerView(value.full)) return null
       return { t: 'view', full: value.full }

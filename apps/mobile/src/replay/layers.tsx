@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import Svg, {
   Circle as SvgCircle,
   Polyline,
@@ -9,6 +9,7 @@ import type { Circle, LatLng } from '@den/shared'
 import {
   activeBlackoutAt,
   animatedZoneAt,
+  blobsAt,
   flagsAt,
   isEliminatedAt,
   lockAt,
@@ -18,9 +19,9 @@ import {
 } from '@den/shared'
 import type { IndexedReplayPlayer, ReplayIndex } from '@den/shared'
 
-import { AppText } from '../ui/Text'
-import { colors, radius, shadow } from '../ui/tokens'
+import { colors } from '../ui/tokens'
 import { MapViewport, metresPerPixel, project } from '../map/projection'
+import { ReplayHeads, type ReplayHeadModel } from './heads'
 import { usePlayback } from './playback'
 
 const PATH_COLOR = {
@@ -135,13 +136,7 @@ export function ReplayDynamicLayer({
   const showCountCircles = index.huntAt !== null && t < index.huntAt
   const freezeActive = blackout !== null && t < blackout.freezeUntil
 
-  const heads: Array<{
-    player: IndexedReplayPlayer
-    role: ReturnType<typeof roleAtEvent>
-    position: LatLng
-    eliminated: boolean
-    me: boolean
-  }> = []
+  const heads: ReplayHeadModel[] = []
 
   for (const player of index.players) {
     const eliminated = isEliminatedAt(player, t)
@@ -153,13 +148,37 @@ export function ReplayDynamicLayer({
       if (t - at > 12_000) continue
     }
     heads.push({
-      player,
+      id: player.info.id,
+      name: player.info.name,
       role: roleAtEvent(player, t),
       position: pos,
       eliminated,
       me: player.info.id === meId,
     })
   }
+
+  // Manhunt: draw the blob centres denners actually saw, not a re-simulation.
+  const blobs = blackout
+    ? []
+    : blobsAt(index, t).filter((blob) => {
+        const owner = index.byId.get(blob.hiderId)
+        return Boolean(
+          owner && roleAtEvent(owner, t) === 'hider' && !isEliminatedAt(owner, t),
+        )
+      })
+  const decoys = blackout
+    ? []
+    : index.decoys.filter((decoy) => {
+        if (decoy.kind !== 'blob') return false
+        const owner = index.byId.get(decoy.hiderId)
+        if (!owner) return false
+        return (
+          t >= decoy.startAt &&
+          t < decoy.until &&
+          !isEliminatedAt(owner, t) &&
+          roleAtEvent(owner, t) === 'hider'
+        )
+      })
 
   return (
     <>
@@ -217,27 +236,27 @@ export function ReplayDynamicLayer({
             ))
           : null}
 
-        {index.decoys
-          .filter((decoy) => {
-            const owner = index.byId.get(decoy.hiderId)
-            if (!owner) return false
-            return (
-              t >= decoy.startAt &&
-              t < decoy.until &&
-              !isEliminatedAt(owner, t) &&
-              roleAtEvent(owner, t) === 'hider'
-            )
-          })
-          .map((decoy) => (
-            <SvgCircle
-              key={`decoy-${decoy.id}`}
-              {...circlePx({ center: decoy.center, radius: decoy.radius }, viewport)}
-              stroke="rgba(242,101,79,0.6)"
-              strokeWidth={1.5}
-              strokeDasharray="4 8"
-              fill="rgba(242,101,79,0.05)"
-            />
-          ))}
+        {blobs.map((blob) => (
+          <SvgCircle
+            key={`blob-${blob.id}`}
+            {...circlePx(blob.circle, viewport)}
+            stroke="rgba(242,101,79,0.5)"
+            strokeWidth={1.3}
+            strokeDasharray="5 7"
+            fill="rgba(242,101,79,0.04)"
+          />
+        ))}
+
+        {decoys.map((decoy) => (
+          <SvgCircle
+            key={`decoy-${decoy.id}`}
+            {...circlePx({ center: decoy.center, radius: decoy.radius }, viewport)}
+            stroke="rgba(242,101,79,0.6)"
+            strokeWidth={1.5}
+            strokeDasharray="4 8"
+            fill="rgba(242,101,79,0.05)"
+          />
+        ))}
 
         {index.players.map((player) => {
           const role = roleAtEvent(player, t)
@@ -246,7 +265,7 @@ export function ReplayDynamicLayer({
           if (!lock) return null
           return (
             <React.Fragment key={`lock-${player.info.id}`}>
-              {lock.blob ? (
+              {lock.blob && !blackout ? (
                 <SvgCircle
                   {...circlePx(lock.blob, viewport)}
                   stroke="rgba(242,101,79,0.5)"
@@ -315,107 +334,7 @@ export function ReplayDynamicLayer({
         })}
       </Svg>
 
-      {heads.map((head) => (
-        <ReplayHead
-          key={head.player.info.id}
-          position={head.position}
-          viewport={viewport}
-          role={head.role}
-          name={head.player.info.name}
-          eliminated={head.eliminated}
-          me={head.me}
-        />
-      ))}
-
+      <ReplayHeads heads={heads} viewport={viewport} />
     </>
   )
 }
-
-/** One moving head dot with a name pill. */
-function ReplayHead({
-  position,
-  viewport,
-  role,
-  name,
-  eliminated,
-  me,
-}: {
-  position: LatLng
-  viewport: MapViewport
-  role: 'hider' | 'denner' | 'spectator'
-  name: string
-  eliminated: boolean
-  me: boolean
-}) {
-  const point = project(position, viewport)
-  const color = eliminated ? colors.faint : PATH_COLOR[role]
-  const size = me ? 18 : 14
-  const labelWidth = 124
-  const left = Math.max(4, Math.min(viewport.width - labelWidth - 4, point.x - labelWidth / 2))
-  const labelTop = point.y - 34
-  return (
-    <View pointerEvents="none" style={[styles.head, { transform: [{ translateX: point.x - size / 2 }, { translateY: point.y - size / 2 }] }]}>
-      <View
-        style={[
-          styles.dot,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: eliminated ? colors.white : color,
-            borderColor: me ? colors.ink : colors.white,
-            borderWidth: me ? 2.5 : 2,
-            opacity: eliminated ? 0.6 : 1,
-          },
-          shadow.soft,
-        ]}
-      />
-      <View style={[styles.label, { left: left - (point.x - size / 2), top: labelTop - (point.y - size / 2), width: labelWidth }]}>
-        <View style={[styles.labelPill, me && styles.labelPillMe]}>
-          <AppText
-            variant="small"
-            numberOfLines={1}
-            style={[styles.labelText, { color: eliminated ? colors.muted : color }]}
-          >
-            {me ? `${name} · you` : name}
-          </AppText>
-        </View>
-      </View>
-    </View>
-  )
-}
-
-const styles = StyleSheet.create({
-  head: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-  },
-  dot: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-  },
-  label: {
-    position: 'absolute',
-    alignItems: 'center',
-  },
-  labelPill: {
-    maxWidth: 124,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(21,23,26,0.10)',
-  },
-  labelPillMe: {
-    backgroundColor: colors.white,
-    borderColor: 'rgba(21,23,26,0.28)',
-  },
-  labelText: {
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: '600',
-  },
-})

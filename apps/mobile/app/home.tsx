@@ -149,6 +149,7 @@ export default function HomeScreen() {
 
   const statusColor =
     status === 'open' ? colors.green : status === 'reconnecting' || status === 'connecting' ? colors.amber : colors.faint
+  const gameLive = view?.phase === 'headstart' || view?.phase === 'hunt'
 
   return (
     <View style={styles.root}>
@@ -423,16 +424,18 @@ export default function HomeScreen() {
             onPress={changeName}
             chevron
           />
-          <ListRow
-            icon="route"
-            title="Past games"
-            subtitle="Replays of your finished games"
-            onPress={() => {
-              profileRef.current?.dismiss()
-              router.push('/history')
-            }}
-            chevron
-          />
+          {gameLive ? null : (
+            <ListRow
+              icon="route"
+              title="Past games"
+              subtitle="Replays of your finished games"
+              onPress={() => {
+                profileRef.current?.dismiss()
+                router.push('/history')
+              }}
+              chevron
+            />
+          )}
           <ListRow
             icon="radio"
             title="Connection"

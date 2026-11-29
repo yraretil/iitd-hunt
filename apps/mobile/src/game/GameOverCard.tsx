@@ -43,8 +43,8 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * Final result surface. `onWatchReplay` is the Phase 8 slot: the replay worker
- * owns the route and passes its handler in here without touching game logic.
+ * Final result surface. Every role, spectators included, can open the finished
+ * game's replay; `onWatchReplay` is always wired by the game screen.
  */
 export function GameOverCard({
   view,
@@ -61,7 +61,7 @@ export function GameOverCard({
   startedAt: number | null
   initialHiders: number
   onBackHome: () => void
-  onWatchReplay?: () => void
+  onWatchReplay: () => void
 }) {
   const copy = resultCopy(view, winner)
   const won =
@@ -102,16 +102,14 @@ export function GameOverCard({
 
         <View style={styles.actions}>
           <Pill label="Back home" icon="arrowUpRight" size="lg" fullWidth onPress={onBackHome} />
-          {onWatchReplay ? (
-            <Pill
-              label="Watch replay"
-              icon="route"
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onPress={onWatchReplay}
-            />
-          ) : null}
+          <Pill
+            label="Watch replay"
+            icon="route"
+            variant="secondary"
+            size="lg"
+            fullWidth
+            onPress={onWatchReplay}
+          />
         </View>
       </Animated.View>
     </Animated.View>

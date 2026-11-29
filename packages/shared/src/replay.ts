@@ -392,6 +392,7 @@ export type ReplayIndex = {
   countCircles: Array<{ dennerId: string; circle: Circle }>
   huntAt: number | null
   decoys: ReplayDecoy[]
+  blobFrames: ReplayBlobFrame[]
 }
 
 export type ReplayDecoy = {
@@ -402,6 +403,18 @@ export type ReplayDecoy = {
   radius: number
   startAt: number
   until: number
+}
+
+/** One cadence snapshot of the Manhunt blobs published to denners. */
+export type ReplayBlob = {
+  id: string
+  hiderId: string
+  circle: Circle
+}
+
+export type ReplayBlobFrame = {
+  t: number
+  blobs: ReplayBlob[]
 }
 
 function num(value: unknown): number | null {
@@ -441,6 +454,7 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
   const announcements: Array<{ t: number; at: number; circle: Circle }> = []
   const blackouts: ReplayBlackout[] = []
   const decoys: ReplayDecoy[] = []
+  const blobFrames: ReplayBlobFrame[] = []
   const markers: ReplayMarker[] = []
   const names = new Map(doc.players.map((player) => [player.id, player.name]))
   const nameOf = (id: string | undefined): string =>
@@ -527,6 +541,26 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
       const id = str(data?.decoyId)
       const decoy = decoys.find((entry) => entry.id === id)
       if (decoy) decoy.until = Math.min(decoy.until, event.t)
+    }
+    if (event.type === 'blob_update') {
+      const rawBlobs = data?.blobs
+      if (Array.isArray(rawBlobs)) {
+        const frame: ReplayBlob[] = []
+        for (const raw of rawBlobs) {
+          if (typeof raw !== 'object' || raw === null) continue
+          const blob = raw as Record<string, unknown>
+          const id = str(blob.id)
+          const hiderId = str(blob.hiderId)
+          const lat = num(blob.lat)
+          const lng = num(blob.lng)
+          const radius = num(blob.radius)
+          if (id === null || hiderId === null || lat === null || lng === null || radius === null) {
+            continue
+          }
+          frame.push({ id, hiderId, circle: { center: { lat, lng }, radius } })
+        }
+        blobFrames.push({ t: event.t, blobs: frame })
+      }
     }
   }
 
@@ -743,6 +777,7 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
     countCircles,
     huntAt,
     decoys,
+    blobFrames,
   }
 }
 
@@ -790,6 +825,11 @@ function lastEntry<T extends { t: number }>(entries: readonly T[], t: number): T
 /** The lock/blob in force at `t`; null before the first lock or while relocating. */
 export function lockAt(player: IndexedReplayPlayer, t: number): ReplayLock | null {
   return lastEntry(player.locks, t)?.lock ?? null
+}
+
+/** Published Manhunt blobs in force at `t` (the last cadence snapshot). */
+export function blobsAt(index: ReplayIndex, t: number): ReplayBlob[] {
+  return lastEntry(index.blobFrames, t)?.blobs ?? []
 }
 
 /** Flags active at `t`, folding set and clear events in order. */
@@ -858,6 +898,7 @@ export type ReplayState = {
   nextZone: { circle: Circle; at: number } | null
   blackout: ReplayBlackout | null
   decoys: ReplayDecoy[]
+  blobs: ReplayBlob[]
   activeTags: ReplayTagRecord[]
 }
 
@@ -898,6 +939,9 @@ export function replayStateAt(index: ReplayIndex, t: number): ReplayState {
     decoys: index.decoys.filter(
       (decoy) => t >= decoy.startAt && t < decoy.until && !isGone(index, decoy.hiderId, t),
     ),
+    blobs: activeBlackoutAt(index, t)
+      ? []
+      : blobsAt(index, t).filter((blob) => !isGone(index, blob.hiderId, t)),
     activeTags: index.tags.filter(
       (tag) =>
         t >= tag.at &&

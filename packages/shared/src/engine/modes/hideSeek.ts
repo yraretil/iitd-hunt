@@ -1,4 +1,12 @@
-import { circleContainsCircle, distanceM, isDefinitelyOutside, updateDwell } from '../../geo'
+import {
+  bearingDeg,
+  circleContainsCircle,
+  destination,
+  distanceM,
+  isDefinitelyOutside,
+  updateDwell,
+} from '../../geo'
+import type { LatLng } from '../../geo'
 import { registerStaticBlob } from '../blobs'
 import { eliminate } from '../elimination'
 import { emit, logEvent, reject } from '../notices'
@@ -94,6 +102,32 @@ function checkHideCircleExit(
   if (result.outside) eliminate(st, p.id, 'outside_hide_circle', now, out)
 }
 
+/**
+ * Auto-lock uses the current position when the hide circle fits. Otherwise the
+ * lock centre moves radially inward to the nearest point whose hide circle is
+ * fully inside the zone. A zone smaller than the hide circle cannot fit one at
+ * all; its centre is the least-bad fallback (and later blackout checks will
+ * eliminate the hider as usual).
+ */
+function fitAutoLockCenter(
+  st: GameState,
+  center: LatLng,
+): { center: LatLng; clamped: boolean } {
+  const zone = st.zone ?? st.settings.playArea
+  const radius = st.settings.hideRadius
+  if (zone === null) return { center, clamped: false }
+  const hide = { center, radius }
+  if (circleContainsCircle(zone, hide)) return { center, clamped: false }
+  const maxDistance = Math.max(0, zone.radius - radius)
+  const away = distanceM(zone.center, center)
+  if (away <= maxDistance) return { center, clamped: false }
+  if (away === 0) return { center: zone.center, clamped: true }
+  return {
+    center: destination(zone.center, bearingDeg(zone.center, center), maxDistance),
+    clamped: true,
+  }
+}
+
 function autoLock(st: GameState, p: PlayerState, now: number, out: Output): void {
   if (p.lastFix === null) return
   if (p.lock !== null) {
@@ -101,19 +135,21 @@ function autoLock(st: GameState, p: PlayerState, now: number, out: Output): void
     return
   }
   p.autoLockPending = false
-  const { blobId, blobCenter } = registerStaticBlob(st, p.lastFix)
+  const fitted = fitAutoLockCenter(st, p.lastFix)
+  const { blobId, blobCenter } = registerStaticBlob(st, fitted.center)
   p.lock = {
-    center: p.lastFix,
+    center: fitted.center,
     radius: st.settings.hideRadius,
     blobId,
     blobCenter,
   }
   logEvent(out, now, 'lock', p.id, {
-    center: p.lastFix,
+    center: fitted.center,
     radius: st.settings.hideRadius,
     blobId,
     blobCenter,
     auto: true,
+    ...(fitted.clamped ? { clamped: true } : {}),
   })
 }
 

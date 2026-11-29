@@ -577,8 +577,8 @@ export default function GameScreen() {
           startedAt={startedAt}
           initialHiders={initialHiders}
           onBackHome={leaveGame}
-          // Phase 8 route reads the id from the path; this is the only wiring
-          // the replay worker needs from the game screen.
+          // The replay route reads the id from the path; it shares the live
+          // socket, so no reconnect happens when leaving the game screen.
           onWatchReplay={() => router.push(`/replay/${view.gameId}`)}
         />
       )}

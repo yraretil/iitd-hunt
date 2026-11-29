@@ -6,10 +6,18 @@ import type { Rng } from './rng'
 export const MAX_DRIFT_SPEED_MPS = 0.4
 
 /** Velocity correlation time of the drift process, seconds. */
-const DRIFT_TAU_SEC = 120
+const DRIFT_TAU_SEC = 300
 
 /** Stationary velocity standard deviation before the speed cap is applied, m/s. */
-const DRIFT_SIGMA_MPS = 0.26
+const DRIFT_SIGMA_MPS = 0.04
+
+/**
+ * Fraction of `maxOffsetM` inside which a drift never starts. A blob whose
+ * centre hugs the real position is useless to denners and easy to average out;
+ * starting in the outer part of the disc keeps the 10-minute time-mean far
+ * from the truth (README / DECISIONS).
+ */
+const MIN_INIT_OFFSET_FRACTION = 0.4
 
 /** Draws a standard normal sample from the supplied RNG (Box-Muller). */
 function gaussian(rng: Rng): number {
@@ -35,12 +43,21 @@ export function staticBlobCenter(
 /** Persistent blob offset and velocity, in local metres and metres/second. */
 export type DriftState = { x: number; y: number; vx: number; vy: number }
 
-/** Starts a drift offset uniformly inside the allowed disc. */
+/** Starts a drift offset in the outer part of the allowed disc. */
 export function initDrift(maxOffsetM: number, rng: Rng): DriftState {
   const radius = Math.max(0, maxOffsetM)
-  const r = radius * Math.sqrt(rng.next())
+  const minRadius = radius * MIN_INIT_OFFSET_FRACTION
+  const r = Math.sqrt(
+    minRadius * minRadius + rng.next() * (radius * radius - minRadius * minRadius),
+  )
   const theta = rng.next() * Math.PI * 2
-  const speed = MAX_DRIFT_SPEED_MPS * Math.sqrt(rng.next())
+  // Start at the OU stationary speed, not the absolute cap: a seed that starts
+  // near MAX_DRIFT_SPEED_MPS would otherwise keep that speed for ~tau seconds
+  // and let the time-mean wander back across the real position.
+  const speed = Math.min(
+    MAX_DRIFT_SPEED_MPS,
+    DRIFT_SIGMA_MPS * Math.sqrt(-2 * Math.log(1 - rng.next())),
+  )
   const heading = rng.next() * Math.PI * 2
   return {
     x: r * Math.sin(theta),

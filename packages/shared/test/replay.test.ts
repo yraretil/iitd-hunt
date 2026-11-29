@@ -20,7 +20,7 @@ import type {
   ReplaySample,
   Role,
 } from '../src/index'
-import { buildGame, IIT, offsetM } from './engine/harness'
+import { buildGame, distanceM, IIT, offsetM } from './engine/harness'
 
 /** A track with a deliberate 60 s gap, to exercise segment splitting. */
 function sparseTrack(): DecodedTrack {
@@ -348,5 +348,53 @@ describe('replay index from a recorded engine game', () => {
     // A sanity check that the document is still complete after compacting.
     expect(Object.keys(big.tracks)).toHaveLength(12)
     expect(createReplayIndex(big).players).toHaveLength(12)
+  })
+})
+
+describe('replay: manhunt published blobs and decoys', () => {
+  it('captures the cadence snapshots denners saw and the decoys they saw beside them', () => {
+    const h = buildGame({
+      mode: 'manhunt',
+      hiders: 1,
+      denners: 1,
+      seed: 11,
+      settings: { headstartSec: 10, timeLimitSec: 600, blobUpdateSec: 5, decoys: 1 },
+    })
+    const hider = h.hider()
+    h.advanceToHunt()
+    h.advance(2)
+    h.intent(hider, { kind: 'decoy' })
+    h.advance(30)
+
+    const startedAt = h.startedAt as number
+    const players = h.players.map((id) => ({
+      id,
+      name: h.nameOf(id),
+      role: h.view(id).me.role as Role,
+    }))
+    const doc = buildReplayDoc({
+      gameId: 'manhunt-blob-fixture',
+      mode: 'manhunt',
+      settings: h.settings,
+      startedAt,
+      endedAt: h.now,
+      winner: 'hiders',
+      players,
+      events: h.allLogs,
+      tracks: {},
+    })
+    const index = createReplayIndex(doc)
+
+    expect(index.blobFrames.length).toBeGreaterThan(4)
+    const frame = index.blobFrames[2]!
+    expect(frame.blobs).toHaveLength(1)
+    expect(frame.blobs[0]?.hiderId).toBe(hider)
+    expect(frame.blobs[0]?.circle.radius).toBe(doc.settings.blobRadius)
+
+    const mid = replayStateAt(index, frame.t + 1_000)
+    expect(mid.blobs).toHaveLength(1)
+    expect(mid.decoys).toHaveLength(1)
+    expect(mid.decoys[0]?.radius).toBe(doc.settings.blobRadius)
+    expect(distanceM(mid.blobs[0]!.circle.center, h.truePos.get(hider)!)).toBeGreaterThan(1)
   })
 })
