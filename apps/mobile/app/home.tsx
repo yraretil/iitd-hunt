@@ -7,7 +7,8 @@ import {
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
+import { reloadAppAsync } from 'expo'
+import { router, useIsFocused } from 'expo-router'
 import BottomSheet, {
   BottomSheetFooter,
   BottomSheetScrollView,
@@ -30,16 +31,28 @@ import { Icon } from '../src/ui/Icon'
 import { IconButton } from '../src/ui/IconButton'
 import { ListRow } from '../src/ui/ListRow'
 import { Pill } from '../src/ui/Pill'
+import { Segmented, type SegmentOption } from '../src/ui/Segmented'
 import { SheetModal, SheetModalHandle, sheetBackgroundStyle, sheetHandleStyle } from '../src/ui/Sheet'
 import { AppText } from '../src/ui/Text'
 import { showToast } from '../src/ui/Toast'
-import { colors, layout, radius, shadow, space } from '../src/ui/tokens'
+import { colors, layout, radius, shadow, space, withAlpha } from '../src/ui/tokens'
+import {
+  getThemePreference,
+  saveThemePreference,
+  type ThemePreference,
+} from '../src/ui/theme'
 import { modeLabel } from '../src/util/format'
 
 const MODE_ICON = {
   hide_seek: 'lock',
   manhunt: 'navigation',
 } as const
+
+const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets()
@@ -66,6 +79,25 @@ export default function HomeScreen() {
   const centered = useRef(false)
   const sheetRef = useRef<BottomSheet>(null)
   const profileRef = useRef<SheetModalHandle>(null)
+  const [themePref, setThemePref] = useState<ThemePreference>(getThemePreference)
+
+  // Styles are frozen at module load, so a new palette only lands after the JS
+  // bundle reloads. reloadAppAsync works in dev and release builds alike.
+  const changeTheme = useCallback(
+    (next: ThemePreference) => {
+      if (next === themePref) return
+      setThemePref(next)
+      saveThemePreference(next)
+      try {
+        void reloadAppAsync('theme changed').catch(() => {
+          showToast('Restart DEN to apply')
+        })
+      } catch {
+        showToast('Restart DEN to apply')
+      }
+    },
+    [themePref],
+  )
 
   const snapPoints = useMemo(
     () => [
@@ -85,14 +117,19 @@ export default function HomeScreen() {
     }
   }, [effectiveFix])
 
+  // Poll the public browser only while Home is on screen. The anchor is read
+  // through a ref so GPS updates don't re-fire the request (the server limits
+  // browsing to a few calls a minute).
+  const focused = useIsFocused()
+  const anchorRef = useRef(anchor)
+  anchorRef.current = anchor
   useEffect(() => {
-    if (status !== 'open') return
-    listLobbies({ lat: anchor.lat, lng: anchor.lng })
-    const timer = setInterval(() => {
-      listLobbies({ lat: anchor.lat, lng: anchor.lng })
-    }, 20_000)
+    if (status !== 'open' || !focused) return
+    const refresh = () => listLobbies({ lat: anchorRef.current.lat, lng: anchorRef.current.lng })
+    refresh()
+    const timer = setInterval(refresh, 20_000)
     return () => clearInterval(timer)
-  }, [anchor.lat, anchor.lng, listLobbies, status])
+  }, [focused, listLobbies, status])
 
   useEffect(() => {
     if (view && view.phase !== 'lobby' && view.phase !== 'ended') {
@@ -197,8 +234,8 @@ export default function HomeScreen() {
             <MapCircle
               circle={{ center: anchor, radius: 1200 }}
               viewport={viewport}
-              stroke="rgba(21,23,26,0.13)"
-              fill="rgba(21,23,26,0.018)"
+              stroke={withAlpha(colors.ink, 0.13)}
+              fill={withAlpha(colors.ink, 0.018)}
               dashed
               strokeWidth={1.5}
             />
@@ -459,6 +496,16 @@ export default function HomeScreen() {
           />
         </View>
 
+        <View style={styles.themeSection}>
+          <AppText variant="small" style={styles.themeTitle}>
+            Theme
+          </AppText>
+          <Segmented options={THEME_OPTIONS} value={themePref} onChange={changeTheme} />
+          <AppText variant="small" style={styles.themeHint}>
+            DEN reloads to apply the theme.
+          </AppText>
+        </View>
+
         {DEV_TOOLING ? <DevProfileSection zoom={zoom} onZoomChange={setZoom} /> : null}
       </SheetModal>
     </View>
@@ -605,5 +652,13 @@ const styles = StyleSheet.create({
     paddingTop: space.xs,
     paddingBottom: space.sm,
   },
+  themeSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingTop: space.md,
+    gap: space.xs,
+  },
+  themeTitle: { color: colors.muted, fontWeight: '600' },
+  themeHint: { color: colors.faint },
   connDot: { width: 9, height: 9, borderRadius: 5 },
 })
