@@ -109,7 +109,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: APP_VERSION,
   scheme: APP_SCHEME,
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   backgroundColor: '#F7F6F2',
   platforms: ['android', 'ios'],
   icon: './assets/icon.png',
@@ -176,6 +176,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 180,
         resizeMode: 'contain',
         backgroundColor: '#F7F6F2',
+        dark: {
+          image: './assets/splash-icon.png',
+          backgroundColor: '#141618',
+        },
       },
     ],
     ['expo-secure-store', { configureAndroidBackup: true }],
@@ -183,6 +187,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['./plugins/withGoogleMaps', { apiKey: mapsKey || undefined }],
     './plugins/withSystemAlertWindow',
     './plugins/withReleaseBuild',
+    './plugins/withIpv4First',
   ],
   extra: {
     serverUrl,
