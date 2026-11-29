@@ -214,7 +214,9 @@ export default function LobbyScreen() {
   const handleMapPress = (point: { lat: number; lng: number }) => {
     if (DEV_TOOLING && devOverride) {
       devApplyPosition(point)
+      return
     }
+    if (isHost) changeArea({ ...area, center: point })
   }
 
   const shareCode = async () => {
@@ -432,7 +434,7 @@ export default function LobbyScreen() {
         </View>
         {isHost ? (
           <AppText variant="small" style={styles.areaHint}>
-            Drag the centre to move · edge to resize
+            Tap the map to move · hold the edge to resize
           </AppText>
         ) : null}
       </View>
@@ -458,6 +460,7 @@ export default function LobbyScreen() {
         backgroundStyle={sheetBackgroundStyle}
         handleIndicatorStyle={sheetHandleStyle}
         onChange={setSheetIndex}
+        onAnimate={(_from, to) => setSheetIndex(to)}
         enablePanDownToClose={false}
         enableDynamicSizing={false}
         animateOnMount

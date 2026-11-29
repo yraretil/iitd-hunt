@@ -1,10 +1,14 @@
 import React, { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { Marker as NativeMarker } from 'react-native-maps'
 import type { LatLng } from '@den/shared'
 
 import { AppText } from '../ui/Text'
 import { colors, radius, shadow } from '../ui/tokens'
+import { useMapKind } from '../map/context'
+import { toNative } from '../map/native'
 import { MapViewport, project } from '../map/projection'
+import { useMarkerTracks } from '../map/useMarkerTracks'
 
 export type ReplayHeadModel = {
   id: string
@@ -35,6 +39,7 @@ export function ReplayHeads({
   heads: ReplayHeadModel[]
   viewport: MapViewport
 }) {
+  const kind = useMapKind()
   const [selected, setSelected] = useState<string | null>(null)
 
   const crowded = new Set<string>()
@@ -69,6 +74,7 @@ export function ReplayHeads({
           key={head.id}
           head={head}
           viewport={viewport}
+          native={kind === 'google'}
           labelVisible={!crowded.has(head.id) || selected === head.id}
           onSelect={() => setSelected((current) => (current === head.id ? null : head.id))}
         />
@@ -80,22 +86,78 @@ export function ReplayHeads({
 function ReplayHead({
   head,
   viewport,
+  native,
   labelVisible,
   onSelect,
 }: {
   head: ReplayHeadModel
   viewport: MapViewport
+  native: boolean
   labelVisible: boolean
   onSelect: () => void
 }) {
   const point = project(head.position, viewport)
   const color = head.eliminated ? colors.faint : HEAD_COLOR[head.role]
   const size = head.me ? 18 : 14
+  const tracks = useMarkerTracks(`${color}|${size}|${head.me}|${head.eliminated}`)
   const left = Math.max(
     4,
     Math.min(viewport.width - LABEL_WIDTH - 4, point.x - LABEL_WIDTH / 2),
   )
   const labelTop = point.y - 34
+
+  if (native) {
+    return (
+      <>
+        <NativeMarker
+          coordinate={toNative(head.position)}
+          anchor={{ x: 0.5, y: 1 }}
+          tracksViewChanges={tracks}
+          tappable={false}
+          opacity={labelVisible ? 1 : 0}
+          zIndex={41}
+        >
+          <View style={styles.markerLabelFrame}>
+            <View style={[styles.labelPill, head.me && styles.labelPillMe]}>
+              <AppText
+                variant="small"
+                numberOfLines={1}
+                style={[styles.labelText, { color: head.eliminated ? colors.muted : color }]}
+              >
+                {head.me ? `${head.name} · you` : head.name}
+              </AppText>
+            </View>
+          </View>
+        </NativeMarker>
+        <NativeMarker
+          coordinate={toNative(head.position)}
+          anchor={{ x: 0.5, y: 0.5 }}
+          onPress={onSelect}
+          tracksViewChanges={tracks}
+          zIndex={40}
+        >
+          <View style={styles.markerDotFrame}>
+            <View
+              style={[
+                styles.markerDot,
+                {
+                  width: size,
+                  height: size,
+                  borderRadius: size / 2,
+                  backgroundColor: head.eliminated ? colors.white : color,
+                  borderColor: head.me ? colors.ink : colors.white,
+                  borderWidth: head.me ? 2.5 : 2,
+                  opacity: head.eliminated ? 0.6 : 1,
+                },
+                shadow.soft,
+              ]}
+            />
+          </View>
+        </NativeMarker>
+      </>
+    )
+  }
+
   return (
     <View
       pointerEvents="box-none"
@@ -160,6 +222,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
+  },
+  markerDotFrame: {
+    padding: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markerDot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markerLabelFrame: {
+    alignItems: 'center',
+    width: LABEL_WIDTH + 16,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
   label: {
     position: 'absolute',

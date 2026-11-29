@@ -4,8 +4,9 @@ import Animated, { FadeOut } from 'react-native-reanimated'
 import type { Circle, LatLng } from '@den/shared'
 import { destination } from '@den/shared'
 
-import type { MapViewport } from '../map/projection'
+import { useMapKind } from '../map/context'
 import { AccuracyCircle, BlobCircle, MapCircle, MapLabel, MapMarker } from '../map/overlays'
+import type { MapViewport } from '../map/projection'
 import type { PlayerView } from '../net/types'
 import { colors } from '../ui/tokens'
 import { formatClock } from '../util/format'
@@ -75,7 +76,7 @@ function useZoneGhost(zone: Circle | null) {
 
 /**
  * Every in-game map layer. Memoised as one component so opening the player
- * sheet or a local UI state change never re-renders the SVG shapes. Countdown
+ * sheet or a local UI state change never re-renders the map shapes. Countdown
  * labels tick internally, so a clock tick does not rebuild the circles.
  */
 export const GameOverlays = React.memo(function GameOverlays({
@@ -86,6 +87,7 @@ export const GameOverlays = React.memo(function GameOverlays({
   viewport,
 }: Props) {
   const ghost = useZoneGhost(view.zone)
+  const mapKind = useMapKind()
   const me = view.me
   const countCircle = view.countCircles[0]
   const freezeCircle = view.freezeCircles[0]
@@ -93,20 +95,31 @@ export const GameOverlays = React.memo(function GameOverlays({
   return (
     <>
       {ghost ? (
-        <Animated.View
-          key={`ghost-${ghost.radius}-${ghost.center.lat}-${ghost.center.lng}`}
-          pointerEvents="none"
-          style={StyleSheet.absoluteFill}
-          exiting={FadeOut.duration(900)}
-        >
+        mapKind === 'google' ? (
           <MapCircle
             circle={ghost}
             viewport={viewport}
             stroke="rgba(21,23,26,0.22)"
             fill="rgba(21,23,26,0.015)"
             strokeWidth={1.5}
+            zIndex={-1}
           />
-        </Animated.View>
+        ) : (
+          <Animated.View
+            key={`ghost-${ghost.radius}-${ghost.center.lat}-${ghost.center.lng}`}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            exiting={FadeOut.duration(900)}
+          >
+            <MapCircle
+              circle={ghost}
+              viewport={viewport}
+              stroke="rgba(21,23,26,0.22)"
+              fill="rgba(21,23,26,0.015)"
+              strokeWidth={1.5}
+            />
+          </Animated.View>
+        )
       ) : null}
       {view.zone ? (
         <MapCircle
@@ -115,6 +128,7 @@ export const GameOverlays = React.memo(function GameOverlays({
           stroke="rgba(21,23,26,0.46)"
           fill="rgba(21,23,26,0.02)"
           strokeWidth={2}
+          zIndex={0}
         />
       ) : null}
       {view.nextZone ? (
@@ -125,6 +139,7 @@ export const GameOverlays = React.memo(function GameOverlays({
           fill="rgba(14,152,170,0.035)"
           dashed
           strokeWidth={1.8}
+          zIndex={1}
         />
       ) : null}
       {view.zone && view.nextZone ? (
@@ -145,6 +160,7 @@ export const GameOverlays = React.memo(function GameOverlays({
           fill="rgba(242,101,79,0.075)"
           dashed
           strokeWidth={1.6}
+          zIndex={2}
         />
       ))}
       {countCircle ? (
@@ -165,6 +181,7 @@ export const GameOverlays = React.memo(function GameOverlays({
           fill="rgba(242,101,79,0.09)"
           dashed
           strokeWidth={2}
+          zIndex={3}
         />
       ))}
       {freezeCircle ? (
@@ -184,10 +201,11 @@ export const GameOverlays = React.memo(function GameOverlays({
           stroke={accent}
           fill={me.role === 'denner' ? 'rgba(242,101,79,0.10)' : 'rgba(14,152,170,0.11)'}
           strokeWidth={2.2}
+          zIndex={4}
         />
       ) : null}
       {view.blobs?.map((blob) => (
-        <BlobCircle key={`blob-${blob.id}`} circle={blob.circle} viewport={viewport} />
+        <BlobCircle key={`blob-${blob.id}`} circle={blob.circle} viewport={viewport} zIndex={5} />
       ))}
       {view.denners
         ?.filter((entry) => entry.id !== me.id)

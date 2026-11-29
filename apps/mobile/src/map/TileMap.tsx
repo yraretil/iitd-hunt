@@ -13,6 +13,7 @@ import type { LatLng } from '@den/shared'
 
 import { AppText } from '../ui/Text'
 import { colors, radius } from '../ui/tokens'
+import { MapKindContext } from './context'
 import {
   latLngToWorld,
   MapViewport,
@@ -258,9 +259,11 @@ export function TileMap({
           </View>
         </GestureDetector>
         {wash ? <View pointerEvents="none" style={styles.wash} /> : null}
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          {size.width > 0 ? renderOverlay?.(viewport) : null}
-        </View>
+        <MapKindContext.Provider value="tiles">
+          <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            {size.width > 0 ? renderOverlay?.(viewport) : null}
+          </View>
+        </MapKindContext.Provider>
       </Animated.View>
       {attribution ? (
         <View
