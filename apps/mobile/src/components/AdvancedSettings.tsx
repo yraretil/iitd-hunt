@@ -14,10 +14,22 @@ import { AppText } from '../ui/Text'
 import { colors, space } from '../ui/tokens'
 
 export const PRESET_OPTIONS = [
-  { value: 'quick_hs' as const, label: 'Quick H&S' },
-  { value: 'classic_manhunt' as const, label: 'Classic' },
+  { value: 'quick_hs' as const, label: 'Hide & seek' },
+  { value: 'classic_manhunt' as const, label: 'Manhunt' },
   { value: 'battle_royale' as const, label: 'Royale' },
 ]
+
+export const GAME_TYPE_HELP: Record<PresetKey, string> = {
+  quick_hs: 'Pick a spot and stay hidden. Denners see a blob around you.',
+  classic_manhunt: 'Keep moving. Denners track a blob that follows you.',
+  battle_royale: 'Manhunt with a shrinking zone. Caught players join the denners.',
+}
+
+/** The game type a set of settings plays as, even after Advanced tweaks. */
+export function gameTypeOf(settings: GameSettings): PresetKey {
+  if (settings.mode === 'hide_seek') return 'quick_hs'
+  return settings.zombie || settings.shrink.enabled ? 'battle_royale' : 'classic_manhunt'
+}
 
 export function presetSettings(key: PresetKey): GameSettings {
   const preset = PRESETS[key]
@@ -52,43 +64,6 @@ function Group({ title, help, children }: { title: string; help?: string; childr
       </AppText>
       {help ? <AppText variant="small" style={styles.groupHelp}>{help}</AppText> : null}
       <View style={styles.groupBody}>{children}</View>
-    </View>
-  )
-}
-
-export function ModePicker({
-  settings,
-  onChange,
-  disabled,
-}: {
-  settings: GameSettings
-  onChange: (settings: GameSettings) => void
-  disabled?: boolean
-}) {
-  return (
-    <View style={styles.modeBlock}>
-      <Segmented
-        options={[
-          { value: 'hide_seek', label: 'Hide & seek', icon: 'lock' },
-          { value: 'manhunt', label: 'Manhunt', icon: 'navigation' },
-        ]}
-        value={settings.mode}
-        onChange={(mode) => {
-          if (mode === settings.mode) return
-          const base = presetDefaults(mode)
-          onChange({
-            ...settings,
-            mode,
-            headstartSec: base.headstartSec,
-            tracking: mode === 'manhunt' ? settings.tracking : 'live_blob',
-            relocations:
-              mode === 'hide_seek' && settings.shrink.enabled ? 0 : settings.relocations,
-          })
-        }}
-      />
-      <AppText variant="small" style={styles.modeHelp}>
-        {SETTING_HELP.mode}
-      </AppText>
     </View>
   )
 }
@@ -704,12 +679,6 @@ export function AdvancedSettings({ settings, onChange, disabled = false }: Advan
 const styles = StyleSheet.create({
   root: {
     paddingBottom: space.md,
-  },
-  modeBlock: {
-    paddingTop: space.xs,
-  },
-  modeHelp: {
-    paddingTop: 6,
   },
   group: {
     paddingTop: space.lg,

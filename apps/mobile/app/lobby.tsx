@@ -22,8 +22,9 @@ import { DEV_TOOLING } from '../src/constants/env'
 import { devApplyPosition } from '@dev-tools'
 import {
   AdvancedSettings,
-  ModePicker,
+  GAME_TYPE_HELP,
   PRESET_OPTIONS,
+  gameTypeOf,
   presetSettings,
 } from '../src/components/AdvancedSettings'
 import { useDevStore } from '../src/dev/devStore'
@@ -80,7 +81,6 @@ export default function LobbyScreen() {
   const permissions = useGamePermissions()
 
   const [settings, setSettings] = useState<GameSettings>(() => presetSettings('quick_hs'))
-  const [preset, setPreset] = useState<PresetKey | null>('quick_hs')
   const [advanced, setAdvanced] = useState(false)
   const [area, setArea] = useState<Circle>({
     center: effectiveFix
@@ -119,6 +119,7 @@ export default function LobbyScreen() {
     () => ({ ...settings, playArea: area }),
     [area, settings],
   )
+  const gameType = gameTypeOf(effectiveSettings)
 
   const players: LobbyPlayer[] =
     lobby?.players ??
@@ -190,7 +191,6 @@ export default function LobbyScreen() {
 
   const changeSettings = useCallback((next: GameSettings) => {
     settingsDirty.current = true
-    setPreset(null)
     setSettings({ ...next, playArea: null })
   }, [])
 
@@ -198,9 +198,7 @@ export default function LobbyScreen() {
     (key: PresetKey) => {
       const next = presetSettings(key)
       settingsDirty.current = true
-      setPreset(key)
       setSettings({ ...next, playArea: null })
-      showToast(`${PRESET_OPTIONS.find((option) => option.value === key)?.label ?? 'Preset'} applied`, 'success')
     },
     [],
   )
@@ -493,17 +491,14 @@ export default function LobbyScreen() {
 
           <PillTabs
             options={PRESET_OPTIONS}
-            value={preset}
-            onChange={(key) => choosePreset(key)}
+            value={gameType}
+            onChange={(key) => {
+              if (isHost) choosePreset(key)
+            }}
           />
-
-          <View style={styles.modeWrap}>
-            <ModePicker
-              settings={effectiveSettings}
-              onChange={changeSettings}
-              disabled={!isHost}
-            />
-          </View>
+          <AppText variant="small" style={styles.gameTypeHelp}>
+            {GAME_TYPE_HELP[gameType]}
+          </AppText>
 
           <Pressable
             accessibilityRole="button"
@@ -805,7 +800,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   sheetTitleCopy: { gap: 1 },
-  modeWrap: { paddingTop: space.xs, paddingBottom: space.sm },
+  gameTypeHelp: { paddingTop: space.sm, paddingBottom: space.md },
   inviteCard: {
     flexDirection: 'row',
     alignItems: 'center',
