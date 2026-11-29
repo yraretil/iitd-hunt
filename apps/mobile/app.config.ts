@@ -182,6 +182,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withCleartextDebug',
     ['./plugins/withGoogleMaps', { apiKey: mapsKey || undefined }],
     './plugins/withSystemAlertWindow',
+    './plugins/withReleaseBuild',
   ],
   extra: {
     serverUrl,
