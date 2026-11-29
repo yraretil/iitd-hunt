@@ -74,7 +74,7 @@ const settingsFieldsSchema = z.object({
   dennerSelection: z.enum(['host', 'random', 'volunteer']).default('host'),
   timeLimitSec: seconds(60, 14_400, 2700),
   headstartSec: seconds(1, 3600, 300),
-  countCircleRadius: z.number().finite().min(5).max(200).default(15),
+  countCircleRadius: z.number().finite().min(5).max(200).default(30),
   hideRadius: z.number().finite().min(20).max(50).default(30),
   blobRadius: z.number().finite().min(20).max(500).default(60),
   relocations: count(0, 10, 3),

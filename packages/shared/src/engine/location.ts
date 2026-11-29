@@ -1,5 +1,5 @@
 import { applyFixAntiCheat } from './anticheat'
-import { updateCountPause } from './lifecycle'
+import { noteCountAnchorFix, updateCountPause } from './lifecycle'
 import { modeRulesFor } from './modes'
 import type { Fix } from '../geo'
 import type { GameState, Output } from './types'
@@ -60,6 +60,9 @@ export function handleLocation(
   if (st.phase !== 'lobby') {
     applyFixAntiCheat(st, p, previous, previousAt, now, out)
     modeRulesFor(st.mode).onLocation(st, p, accepted, now, out)
-    if (st.phase === 'headstart' && wasDenner) updateCountPause(st, now, out)
+    if (st.phase === 'headstart' && wasDenner) {
+      noteCountAnchorFix(st, p, now, out)
+      updateCountPause(st, now, out)
+    }
   }
 }

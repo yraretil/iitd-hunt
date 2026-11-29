@@ -7,11 +7,72 @@ import { emit, emitAll, logEvent, reject } from './notices'
 import { getPlayer, newPlayer, playersInOrder } from './state'
 import { checkWin } from './win'
 import { prepareZoneSchedule } from './zone'
-import type { GameState, Output } from './types'
+import type { GameState, Output, PlayerState } from './types'
 import type { PlayerId } from '../protocol'
 
 /** Defer the first live cadence to the next engine call after release. */
 const FIRST_CADENCE_DELAY_MS = 1
+
+/**
+ * Window after the headstart starts during which the count circle follows the
+ * denner's best fix. A lobby-time fix can be tens of metres stale (indoors), so
+ * the circle is never anchored to it.
+ */
+export const COUNT_ANCHOR_WINDOW_MS = 15_000
+
+/** Absolute end of a denner's anchoring window. */
+function anchorDeadline(st: GameState, now: number): number {
+  return (st.startedAt ?? now) + COUNT_ANCHOR_WINDOW_MS
+}
+
+/** Marks the current centre final and records it so replays rebuild the anchor. */
+function freezeCountAnchor(p: PlayerState, now: number, out: Output): void {
+  if (p.countCircle === null) return
+  p.countCircleAnchored = true
+  logEvent(out, now, 'count_circle_anchor', p.id, {
+    center: p.countCircle.center,
+    radius: p.countCircle.radius,
+  })
+}
+
+/**
+ * Feeds one accepted post-start fix into a denner's count circle. During the
+ * anchoring window the centre follows the best-accuracy fix so far (lower is
+ * better; ties go to the latest). Once the window has closed the first usable
+ * fix freezes the centre. Fixes worse than `maxAccuracyM` never anchor, so a
+ * noisy indoor start cannot pin the circle to a position the rules distrust.
+ */
+export function noteCountAnchorFix(
+  st: GameState,
+  p: PlayerState,
+  now: number,
+  out: Output,
+): void {
+  if (p.countCircle === null || p.countCircleAnchored) return
+  const fix = p.lastFix
+  if (fix === null || !usableAccuracy(p, st.settings.antiCheat.maxAccuracyM)) return
+  const accuracy = p.accuracy ?? 0
+  if (now < anchorDeadline(st, now)) {
+    if (p.countCircleAccuracy === null || accuracy <= p.countCircleAccuracy) {
+      p.countCircle = {
+        center: { lat: fix.lat, lng: fix.lng },
+        radius: st.settings.countCircleRadius,
+      }
+      p.countCircleAccuracy = accuracy
+    }
+    return
+  }
+  // The window has closed: freeze the best fix from it, or this first usable
+  // fix when the window never produced one.
+  if (p.countCircleAccuracy === null) {
+    p.countCircle = {
+      center: { lat: fix.lat, lng: fix.lng },
+      radius: st.settings.countCircleRadius,
+    }
+    p.countCircleAccuracy = accuracy
+  }
+  freezeCountAnchor(p, now, out)
+}
 
 /** Current headstart deadline including accumulated and in-progress pauses. */
 export function headstartDeadline(st: GameState, now: number): number | null {
@@ -26,6 +87,8 @@ export function headstartDeadline(st: GameState, now: number): number | null {
 /**
  * Recomputes the count-circle pause. A denner counts as outside only after
  * `exitDwellSec` definitely outside; any such denner pauses the headstart.
+ * Before a denner's circle is anchored there is nothing to be outside of: the
+ * provisional centre is for display only and never pauses the countdown.
  */
 export function updateCountPause(st: GameState, now: number, out: Output): void {
   if (st.phase !== 'headstart') return
@@ -34,6 +97,16 @@ export function updateCountPause(st: GameState, now: number, out: Output): void 
   for (const p of playersInOrder(st)) {
     if (p.role !== 'denner' || p.status === 'eliminated') continue
     if (p.countCircle === null) continue
+    if (!p.countCircleAnchored) {
+      // Freeze the best fix once the window has closed; no evaluation before.
+      if (p.countCircleAccuracy !== null && now >= anchorDeadline(st, now)) {
+        freezeCountAnchor(p, now, out)
+      }
+      if (!p.countCircleAnchored) {
+        if (p.countOutsideReported) anyOutside = true
+        continue
+      }
+    }
     if (p.lastFix === null || !usableAccuracy(p, st.settings.antiCheat.maxAccuracyM)) {
       if (p.countOutsideReported) anyOutside = true
       continue
@@ -89,6 +162,8 @@ export function release(st: GameState, at: number, out: Output): void {
   }
   for (const p of playersInOrder(st)) {
     p.countCircle = null
+    p.countCircleAccuracy = null
+    p.countCircleAnchored = false
     p.dwell.count = { since: null }
     p.countOutsideReported = false
     clearFlag(st, p, 'left_count_circle', at, out)
@@ -187,6 +262,8 @@ export function startGame(
             radius: st.settings.countCircleRadius,
           }
         : null
+    p.countCircleAccuracy = null
+    p.countCircleAnchored = false
   }
 
   const mode = modeRulesFor(st.mode)

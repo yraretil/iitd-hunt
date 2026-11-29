@@ -28,7 +28,7 @@ describe('GameSettingsSchema defaults', () => {
     expect(s.dennerSelection).toBe('host')
     expect(s.timeLimitSec).toBe(2700)
     expect(s.headstartSec).toBe(300)
-    expect(s.countCircleRadius).toBe(15)
+    expect(s.countCircleRadius).toBe(30)
     expect(s.hideRadius).toBe(30)
     expect(s.blobRadius).toBe(60)
     expect(s.relocations).toBe(3)

@@ -1,3 +1,4 @@
+import { COUNT_ANCHOR_WINDOW_MS } from './engine/lifecycle'
 import { destination, distanceM } from './geo'
 import type { Circle, LatLng } from './geo'
 import type { FlagKind, GameWinner, ReplayEvent, Role } from './engine/types'
@@ -437,6 +438,41 @@ function circleFromData(data: Record<string, unknown> | undefined): Circle | nul
 }
 
 /**
+ * Best usable fix inside the anchoring window, else the first usable one after
+ * it. Only used for replays recorded before the engine logged the final anchor.
+ */
+function deriveCountAnchor(
+  track: DecodedTrack | null,
+  start: number,
+  maxAccuracyM: number,
+): LatLng | null {
+  if (track === null) return null
+  const windowEnd = start + COUNT_ANCHOR_WINDOW_MS
+  let bestIndex = -1
+  let bestAccuracy = Number.POSITIVE_INFINITY
+  for (let i = 0; i < track.t.length; i += 1) {
+    const at = track.t[i]
+    const accuracy = track.accuracy[i]
+    if (at === undefined || accuracy === undefined || at < start) continue
+    if (accuracy > maxAccuracyM) continue
+    if (at < windowEnd) {
+      // Lower accuracy is better; equal accuracy means the later fix wins.
+      if (accuracy <= bestAccuracy) {
+        bestIndex = i
+        bestAccuracy = accuracy
+      }
+      continue
+    }
+    if (bestIndex === -1) bestIndex = i
+    break
+  }
+  const lat = bestIndex < 0 ? undefined : track.lat[bestIndex]
+  const lng = bestIndex < 0 ? undefined : track.lng[bestIndex]
+  if (lat === undefined || lng === undefined) return null
+  return { lat, lng }
+}
+
+/**
  * Precomputes every timeline the viewer needs. Build once per replay; all
  * frame-time lookups are binary searches over small arrays.
  */
@@ -450,6 +486,7 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
   const startedRoles = new Map<string, Role>()
   let huntAt: number | null = null
   let countCircles: Array<{ dennerId: string; circle: Circle }> = []
+  const anchoredCentres = new Map<string, Circle>()
   const zoneSteps: ReplayZoneStep[] = []
   const announcements: Array<{ t: number; at: number; circle: Circle }> = []
   const blackouts: ReplayBlackout[] = []
@@ -475,6 +512,10 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
       if (role === 'hider' || role === 'denner' || role === 'spectator') {
         startedRoles.set(event.playerId ?? '', role)
       }
+    }
+    if (event.type === 'count_circle_anchor' && event.playerId !== undefined) {
+      const circle = circleFromData(data)
+      if (circle) anchoredCentres.set(event.playerId, circle)
     }
     if (event.type === 'phase_change' && data?.phase === 'hunt') huntAt = event.t
     if (event.type === 'zone_shrink') {
@@ -748,12 +789,19 @@ export function createReplayIndex(doc: ReplayDoc): ReplayIndex {
       if (roleAtEvent(player, start) === 'denner') dennerIds.add(player.info.id)
     }
     countCircles = [...dennerIds].map((dennerId) => {
+      const anchored = anchoredCentres.get(dennerId)
+      if (anchored) return { dennerId, circle: anchored }
       const player = byId.get(dennerId)
+      const anchor = deriveCountAnchor(
+        player?.track ?? null,
+        start,
+        doc.settings.antiCheat.maxAccuracyM,
+      )
       const sample = player?.track ? sampleTrack(player.track, start) : null
       return {
         dennerId,
         circle: {
-          center: sample?.point ?? doc.settings.playArea!.center,
+          center: anchor ?? sample?.point ?? doc.settings.playArea!.center,
           radius: doc.settings.countCircleRadius,
         },
       }

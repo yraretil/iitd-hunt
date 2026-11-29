@@ -153,12 +153,16 @@ export function project(st: GameState, viewer: PlayerId, now: number): PlayerVie
         ? st.endsAt
         : null
 
-  const countCircles: Array<{ dennerId: PlayerId; circle: Circle }> = []
+  const countCircles: Array<{ dennerId: PlayerId; circle: Circle; anchored: boolean }> = []
   const freezeCircles: Array<{ dennerId: PlayerId; circle: Circle; until: number }> = []
   if (phase === 'headstart') {
     for (const p of playersInOrder(st)) {
       if (p.role === 'denner' && p.status !== 'eliminated' && p.countCircle !== null) {
-        countCircles.push({ dennerId: p.id, circle: cloneCircle(p.countCircle) })
+        countCircles.push({
+          dennerId: p.id,
+          circle: cloneCircle(p.countCircle),
+          anchored: p.countCircleAnchored,
+        })
       }
     }
   }

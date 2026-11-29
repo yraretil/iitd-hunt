@@ -43,6 +43,8 @@ export function endGame(
     p.frozenUntil = null
     p.freezeCircle = null
     p.countCircle = null
+    p.countCircleAccuracy = null
+    p.countCircleAnchored = false
     p.outsideWarningUntil = null
   }
 

@@ -35,6 +35,8 @@ export function newPlayer(
     tagCooldownUntil: null,
     protectedUntil: null,
     countCircle: null,
+    countCircleAccuracy: null,
+    countCircleAnchored: false,
     frozenUntil: null,
     freezeCircle: null,
     blackoutLocksUsed: 0,

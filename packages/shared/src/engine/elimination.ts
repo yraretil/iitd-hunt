@@ -15,6 +15,8 @@ export function stripInPlayResources(st: GameState, p: PlayerState, out?: Output
   p.protectedUntil = null
   p.pendingTag = null
   p.countCircle = null
+  p.countCircleAccuracy = null
+  p.countCircleAnchored = false
   p.frozenUntil = null
   p.freezeCircle = null
   p.blackoutLocksUsed = 0

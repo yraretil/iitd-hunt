@@ -140,6 +140,10 @@ export type PlayerState = {
   protectedUntil: number | null
 
   countCircle: Circle | null
+  /** Accuracy of the fix that set the provisional centre; null until one arrives. */
+  countCircleAccuracy: number | null
+  /** True once the anchoring window has closed and the centre is frozen. */
+  countCircleAnchored: boolean
   frozenUntil: number | null
   freezeCircle: Circle | null
   blackoutLocksUsed: number
@@ -301,7 +305,8 @@ export type PlayerView = {
   players: PlayerRowView[]
   zone: Circle | null
   nextZone: { circle: Circle; at: number } | null
-  countCircles: Array<{ dennerId: PlayerId; circle: Circle }>
+  /** `anchored` is false while the headstart anchoring window is still open. */
+  countCircles: Array<{ dennerId: PlayerId; circle: Circle; anchored?: boolean }>
   freezeCircles: Array<{ dennerId: PlayerId; circle: Circle; until: number }>
   blobs?: Array<{ id: string; circle: Circle }>
   compass?: CompassReading | null

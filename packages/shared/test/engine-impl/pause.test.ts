@@ -10,8 +10,9 @@ describe('headstart pause accounting', () => {
     })
     const denner = h.denner()
     const initial = must(phaseDeadline(h.view(h.hostId)))
+    h.advance(15) // close the anchoring window at the spawn point
 
-    h.moveTo(denner, 100, 200) // 40 m from the 15 m count circle
+    h.moveTo(denner, 100, 200) // 40 m from the 30 m count circle
     h.advance(9)
     expect(h.view(h.hostId).paused).toBe(false)
 
@@ -36,6 +37,7 @@ describe('headstart pause accounting', () => {
     const initial = must(phaseDeadline(h.view(h.hostId)))
     const d0 = h.denner(0)
     const d1 = h.denner(1)
+    h.advance(15) // close the anchoring window at both spawn points
 
     h.moveTo(d0, 100, 200)
     h.moveTo(d1, 60, 240)

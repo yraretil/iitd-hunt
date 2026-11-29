@@ -46,8 +46,10 @@ describe('lifecycle', () => {
     const denner = h.denner()
     const initialEnd = must(phaseDeadline(h.view(h.hostId)))
 
-    // Count circle is centred on the denner's last fix at startGame, so 40 m east is
-    // definitely outside for a 15 m circle at 5 m accuracy.
+    // The count circle anchors on post-start fixes during the first 15 s, so
+    // move only after that window; 40 m east is definitely outside a 30 m
+    // circle at 5 m accuracy.
+    h.advance(15)
     h.moveTo(denner, 60 + 40, 200)
     h.advance(20)
 
@@ -70,6 +72,7 @@ describe('lifecycle', () => {
     const h = buildGame({ hiders: 1, denners: 1, settings: { headstartSec: 300 } })
     const denner = h.denner()
     const hider = h.hider()
+    h.advance(15) // close the anchoring window on the denner's spawn
     h.clearNotices()
 
     h.moveTo(denner, 60 + 40, 200)
@@ -91,6 +94,7 @@ describe('lifecycle', () => {
     // accuracy > 50 is ignored for rules.
     const h = buildGame({ hiders: 1, denners: 1, settings: { headstartSec: 300 } })
     const denner = h.denner()
+    h.advance(15) // anchor the circle while the fix is still accurate
     h.moveTo(denner, 60 + 20, 200, 60)
     h.advance(45)
 

@@ -229,6 +229,18 @@ describe('replay index from a recorded engine game', () => {
     expect(Object.keys(doc.tracks).length).toBe(3)
   })
 
+  it('rebuilds count circles from the logged anchor', () => {
+    const event = doc.events.find(
+      (entry) => entry.type === 'count_circle_anchor' && entry.playerId === denner,
+    )
+    expect(event).toBeDefined()
+    const circle = index.countCircles.find((entry) => entry.dennerId === denner)?.circle
+    expect(circle).toBeDefined()
+    // The anchor is the post-start fix, not the stale start-of-track sample.
+    expect(distanceM(circle!.center, offsetM(IIT, 60, 200))).toBeLessThan(5)
+    expect(circle!.radius).toBe(doc.settings.countCircleRadius)
+  })
+
   it('reconstructs positions exactly at sample times and interpolates between', () => {
     const player = index.byId.get(hiderA!)!
     expect(player.track).not.toBeNull()
