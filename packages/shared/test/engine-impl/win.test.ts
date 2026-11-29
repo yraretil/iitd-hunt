@@ -51,6 +51,27 @@ describe('win conditions', () => {
     ).toContain('denners')
   })
 
+  it('ends for hiders when the only denner leaves', () => {
+    const h = buildGame({ mode: 'manhunt', hiders: 2, denners: 1 })
+    h.advanceToHunt()
+    const hider = h.hider()
+    h.remove(h.denner())
+
+    expect(h.st.phase).toBe('ended')
+    expect(h.st.winner).toBe('hiders')
+    expect(
+      h.noticesFor(hider, 'game_over').map((n) => noticeField(n, 'winner')),
+    ).toContain('hiders')
+  })
+
+  it('keeps going while another denner is still hunting', () => {
+    const h = buildGame({ mode: 'hide_seek', hiders: 2, denners: 2 })
+    h.advanceToHunt()
+    h.remove(h.denner())
+
+    expect(h.st.phase).toBe('hunt')
+  })
+
   it('refuses to start a game with no hiders', () => {
     const h = buildGame({ mode: 'manhunt', hiders: 2, denners: 1, start: false })
     const out = startGame(h.st, { dennerIds: [...h.players] }, h.now)

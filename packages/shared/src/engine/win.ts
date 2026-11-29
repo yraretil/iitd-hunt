@@ -59,6 +59,14 @@ export function checkWin(st: GameState, now: number, out: Output): void {
     endGame(st, now, 'denners', out)
     return
   }
+  // Every denner left the game: nobody is hunting, so the hiders win.
+  const dennerLeft = [...st.players.values()].some(
+    (p) => p.role === 'denner' && p.status !== 'eliminated',
+  )
+  if (!dennerLeft) {
+    endGame(st, now, 'hiders', out)
+    return
+  }
   if (st.endsAt !== null && now >= st.endsAt) {
     endGame(st, now, 'hiders', out)
   }

@@ -492,6 +492,7 @@ export default function LobbyScreen() {
           <PillTabs
             options={PRESET_OPTIONS}
             value={gameType}
+            style={styles.gameTypeTabs}
             onChange={(key) => {
               if (isHost) choosePreset(key)
             }}
@@ -800,7 +801,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   sheetTitleCopy: { gap: 1 },
-  gameTypeHelp: { paddingTop: space.sm, paddingBottom: space.md },
+  gameTypeTabs: { flexGrow: 1, justifyContent: 'center' },
+  gameTypeHelp: { paddingTop: space.sm, paddingBottom: space.md, textAlign: 'center' },
   inviteCard: {
     flexDirection: 'row',
     alignItems: 'center',
