@@ -107,8 +107,8 @@ export class DenSocket {
 
     socket.onopen = () => {
       if (__DEV__) console.log('[den] ws open')
-      this.attempts = 0
-      this.handlers.onStatus('open')
+      // Stay "connecting" until the server's welcome: anything sent before the
+      // hello is authenticated is rejected as "send hello first".
       const credentials = this.credentials
       if (!credentials) return
       this.send({
@@ -117,13 +117,18 @@ export class DenSocket {
         name: credentials.name,
         ...(credentials.token ? { token: credentials.token } : {}),
       })
-      this.startHeartbeat()
     }
 
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string') return
       const parsed = parseServerMessage(event.data)
-      if (parsed) this.handlers.onMessage(parsed)
+      if (!parsed) return
+      if (parsed.t === 'welcome' && socket === this.socket) {
+        this.attempts = 0
+        this.handlers.onStatus('open')
+        this.startHeartbeat()
+      }
+      this.handlers.onMessage(parsed)
     }
 
     socket.onerror = () => {

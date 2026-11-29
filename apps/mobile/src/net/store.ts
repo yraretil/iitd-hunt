@@ -333,6 +333,8 @@ export const useNetStore = create<NetState & { handleMessage: (message: ServerMe
           }
           // Background lobby polling backs off on its own; never toast it.
           if (message.code === 'rate_limited' && /lobby browsing/.test(message.message ?? '')) break
+          // A message raced the handshake; the welcome that follows resyncs state.
+          if (message.code === 'unauthenticated' && get().status !== 'open') break
           if (get().replayLoading && get().replayGameId !== null) {
             const gameId = get().replayGameId
             if (gameId !== null && message.code === 'not_available' && replayAttempts < 3) {
